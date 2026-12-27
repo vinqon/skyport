@@ -1,3 +1,4 @@
+import { coastShader } from "./coast.js";
 import { valleyShader } from "./yosemite.js";
 import { mountainMapShader } from "./sierra-imagery.js";
 import * as T from "three";
@@ -36,6 +37,32 @@ ${cityShadow}
 uniform sampler2D airportInset,roadDetail;
 uniform float insetZoom;
 uniform vec4 airframe,orientation;
+uniform vec4 activeStrip, activeWidth;
+// The inset photos resolve taxiways, not individual stems of cut grass.
+// Runway-relative rows stop at the shoulder and before the edge of the field.
+vec3 infield(vec3 c,vec2 p){
+ if(activeWidth.x==0.)return c;
+ vec2 diff=p-activeStrip.xy;
+ vec2 at=vec2(dot(diff,activeStrip.zw),dot(diff,vec2(-activeStrip.w,activeStrip.z)));
+ float edge=abs(at.y)-activeWidth.y;
+ float longitudinal=max(-at.x,at.x-activeWidth.x);
+ float mask=(1.-smoothstep(36.,118.,edge))*(1.-smoothstep(55.,145.,longitudinal));
+ if(mask<.005)return c;
+ float distanceFade=1.-smoothstep(230.,2470.,length(v-cameraPosition));
+ float blotches=cloud(at*.035),fine=cloud(at*.69);
+ float individual=noise2(at*3.8);
+ float dry=clamp(.4+activeWidth.z+.7*(blotches-.5)+.23*(fine-.5),.0,1.);
+ vec3 turf=mix(vec3(.29,.358,.188),vec3(.719,.614,.366),dry);
+ float tracks=sin(at.y*1.434+sin(at.x*.014)*.47);
+ float swath=sin(at.y*.171);
+ turf*=1.+.056*tracks+.059*swath+.49*(fine-.5)+.32*(individual-.5)+.15*(blotches-.5);
+ float worn=1.-smoothstep(5.,14.,edge);
+ turf=mix(turf,vec3(.56,.495,.387)*(.65+.79*fine),worn*.79);
+ float ditch=1.-smoothstep(.0,2.5,abs(edge-18.+.6*blotches));
+ turf*=1.-.23*ditch;
+ return mix(c,turf,mask*(.23+.68*distanceFade));
+}
+
 // Directional footprint when low over terrain. Pavement uses the light's
 // mesh-based shadow instead. Blend out as diffuse skylight takes over.
 float flyingShadow(vec3 ground){
@@ -71,6 +98,7 @@ vec3 photo(vec3 previous, sampler2D layer, vec2 uv){
 }
 ${mountainMapShader}
 ${valleyShader}
+${coastShader}
 vec3 terrain(vec2 p, vec3 normal){
  float n=cloud(p*.0025);
  vec3 c=mix(vec3(.17,.28,.16),vec3(.67,.58,.33),smoothstep(.21,.84,n));
@@ -79,7 +107,8 @@ vec3 terrain(vec2 p, vec3 normal){
  c=photo(c,westPhoto,(p+vec2(95000.,148000.))/286000.);
  c=mountainImage(c,p);
  c=inlandPhoto(c,p);
- c=photo(c,valley,(p-vec2(22000.,16000.))/35500.);
+ c=shoreImage(c,p);
+ if(coastMode<1.5)c=photo(c,valley,(p-vec2(22000.,16000.))/35500.);
  vec2 mapPos=p;
  if(detailZoom>0.){
    float phi=radians(37.62-p.y/111000.);
@@ -87,7 +116,9 @@ vec3 terrain(vec2 p, vec3 normal){
  }
  c=photo(c,cityDetail,(mapPos-detailBox.xy)/detailBox.zw);
  if(southMode>2.5)c=photo(c,financial,(mercator(p)*65536.-stadiumFrame.xy)/stadiumFrame.zw);
- c=photo(c,airport,(p+vec2(9000.,6500.))/14500.);
+ if(coastMode>1.5)c=photo(c,valley,(mercator(p)*coastMode-coastInset.xy)/coastInset.zw);
+ if(coastMode>.5)c=coastalLand(c,p,el,normal);
+ if(coastMode<.5)c=photo(c,airport,(p+vec2(9000.,6500.))/14500.);
  if(southMode<1.5)c=photo(c,financial,(p+vec2(6200.,22300.))/6500.);
  if(southMode<.5)c=photo(c,gate,(p+vec2(11800.,25300.))/7200.);
  vec2 insetPos=p;
@@ -136,6 +167,7 @@ vec3 terrain(vec2 p, vec3 normal){
   float snow=smoothstep(2750.,3150.,el-230.*normal.z+510.*(spurs-.5));
   c=mix(c,vec3(.823,.872,.922)*(.79+.28*light),snow*(1.-.57*rock)*.79);
  }
+ c=infield(c,p);
  float visible=visibility(v);
  c*=mix(vec3(.5,.57,.65),vec3(1.),visible);
  c=(c-.38)*1.08+.38;
@@ -165,8 +197,46 @@ vec3 bridgeLight(vec2 p,vec3 sea,vec2 slope,vec3 ray,vec2 a,vec2 b,float h,float
  sea=mix(sea,gate?vec3(.41,.18,.11):vec3(.16,.21,.24),clamp(.4*light+.27*bridge,0.,.45));
  return sea*(1.-.31*max(deck,towerShade));
 }
+// Sea-facing wave trains follow the local distance field. Crest speed
+// and the width of the white water vary along the same stretch of shore.
+vec3 rollers(vec2 p,vec3 ray,float dist,float depth,vec2 wind){
+ float d=max(0.,-depth);
+ float rough=1.-smoothstep(1200.,8400.,dist);
+ vec2 current=p*vec2(.073,.165)+wind*.61;
+ float fleck=noise2(current)+.55*noise2(current*2.17+time*.25);
+ float sprayMask=cloud(p*.029+wind*.064);
+ float tide=cloud(p*.0045+wind*.016);
+ float along=dot(p,vec2(.61,.79));
+ float froth=cloud(p*.49+wind*.12);
+ float surge=4.5*sin(along*.045+time*.72)+5.3*(sprayMask-.45);
+ float reach=max(0.,d+surge);
+ float width=34.+tide*80.;
+ float fringe=1.-smoothstep(4.,width,reach);
+ float band=sin(reach*.247+time*1.33+2.76*sprayMask+1.5*sin(along*.016));
+ float ribbon=sin(reach*.40+time*1.7+fleck*.62+along*.03);
+ float wash=(.35+.7*fringe)*smoothstep(.025,.9,band+fleck*.85-.47);
+ float surface=clamp((wash+.47*max(0.,ribbon))*(.30+sprayMask*.74)*fringe+.17*fringe,0.,1.);
+ float crest=1.-smoothstep(0.,18.,reach);
+ float foam=clamp(surface*(.29+fleck*.37+.42*froth)+crest*(.37+.19*fleck),0.,.98);
+ foam*=clamp(1.29*(froth-.2)+.71*sprayMask+.20*fleck,.11,1.);
+ vec3 deep=mix(vec3(.038,.142,.238),vec3(.076,.298,.398),tide);
+ vec3 c=mix(deep,vec3(.117,.399,.413),exp(-d/237.)*(.72+.3*sprayMask));
+ c=mix(c,vec3(.272,.559,.521),fringe*.6);
+ c+=vec3(.043,.058,.064)*(sprayMask-.5+rough*(fleck-.75));
+ float slope=(fleck-.75)*rough;
+ vec3 reflection=reflect(ray,normalize(vec3(.16*slope+.043*(tide-.45),1.,.115*slope+.036*(sprayMask-.45))));
+ float facing=.026+.94*pow(1.-abs(ray.y),4.7);
+ vec3 sky=mix(horizon(reflection),vec3(.133,.37,.617),smoothstep(0.,.56,reflection.y));
+ c=mix(c,sky,.07+facing*.55);
+ c+=vec3(1.,.87,.67)*pow(max(0.,dot(reflection,sun)),422.);
+ return mix(c,vec3(.917,.959,.951),foam*.93);
+}
 vec3 water(vec2 p,vec3 ray,float dist){
  vec2 wind=vec2(.83,.34)*time;
+ if(p.y>=116000.&&el<12.){
+  float coast=beachDistance(p);
+  if(coast<3.)return rollers(p,ray,dist,coast,wind);
+ }
  float tide=noise2(p*.0017+wind*.011);
  float wave=noise2(p*vec2(.028,.103)+wind*.18)+noise2(p*vec2(.045,.011)-wind*.11);
  float foam=(noise2(p*vec2(.15,.46)+wind*.26)-.5)*(1.-smoothstep(1300.,5800.,dist));
@@ -203,6 +273,14 @@ vec3 water(vec2 p,vec3 ray,float dist){
    sea*=1.-shadow;
    shore=0.;
  }
+ // Small inland reservoirs and recharge basins are shallower and
+ // typically much less blue than open ocean. Keep the underlying photo hue.
+ if(el>10.&&el<550.&&p.x>101000.&&p.y> -94000.){
+   vec3 raw=terrain(p,vec3(0.,1.,0.));
+   float arid=smoothstep(.326,.566,dot(raw,vec3(.45,.43,.12)));
+   sea=mix(vec3(.102,.213,.212)+.023*wave,raw,.31+.53*arid);
+   fresnel*=.19;shore=0.;
+ }
  if(el>550.&&p.x>186000.&&p.y> -60000.){
    sea=vec3(.057,.154,.143)+.031*wave;
    fresnel*=.16;shore=0.;
@@ -236,6 +314,14 @@ void main(){
    float border=land+noise*.12;
    c=mix(water(p,d,dist),terrain(p,normal),smoothstep(.435,.57,border));
    c+=vec3(.075,.09,.085)*smoothstep(.41,.485,border)*(1.-smoothstep(.49,.54,border));
+ }
+ if(p.y>116000.&&el<16.&&p.x>5000.){
+   float edge=beachDistance(p);
+   if(edge>0.&&edge<24.){
+    float sand=noise2(p*.38);
+    float beach=(1.-smoothstep(1.,22.,edge))*smoothstep(.0,2.,edge)*(1.-smoothstep(4.,13.,el));
+    c=mix(c,vec3(.72,.647,.543)*(.84+.28*sand),beach*.68);
+   }
  }
  c*=flyingShadow(v)*sunTransmission(v);
  gl_FragColor=vec4(cloudsOver(distanceLight(c,d,dist,v.y),d,dist),1.);

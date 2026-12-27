@@ -28,11 +28,11 @@ def blend(A, B, dist, begin, end):
     return (1 - f) * A + f * B
 
 
-nx_chart, nz_chart = 4050, 2550
-step = 200
+nx_chart, nz_chart = 4080, 2432
+step = 300
 j, i = np.mgrid[:nz_chart, :nx_chart]
-x = (i - nx_chart / 2).astype("float32") * step + 94500
-z = (j - nz_chart / 2).astype("float32") * step - 55500
+x = (i - nx_chart / 2).astype("float32") * step + 110000
+z = (j - nz_chart / 2).astype("float32") * step + 47000
 h = sample(load("terrain7", 1601), x, z, 1000)
 atlas = load("city-west-heights", 2052)
 regions = json.loads(Path("data/city-west-heights.json").read_text())
@@ -60,42 +60,40 @@ h = blend(
     19600,
     18600,
 )
-sierras = (
-    np.fromfile("data/sierra-relief.bin", dtype="<i2")
-    .reshape(2044, 2052)
-    .cumsum(axis=1, dtype=np.int32)
-)
-for _, X, Z, spacing, nx, nz, left, top, _zoom in json.loads(
-    Path("data/sierra-grids.json").read_text()
-):
-    px = (x - X) / spacing
-    pz = (z - Z) / spacing
-    delta = np.minimum(np.minimum(px, nx - 1 - px), np.minimum(pz, nz - 1 - pz))
-    ph = map_coordinates(
-        sierras[top : top + nz, left : left + nx], [pz, px], order=1, mode="nearest"
+for source, width in [("sierra", 2052), ("yosemite", 1538), ("coast", 1538)]:
+    dem = (
+        np.fromfile(f"data/{source}-relief.bin", dtype="<i2")
+        .reshape(-1, width)
+        .cumsum(axis=1, dtype=np.int32)
     )
-    weight = np.clip(delta / 22, 0, 1)
-    h = h + (ph - h) * weight
-sierras = (
-    np.fromfile("data/yosemite-relief.bin", dtype="<i2")
-    .reshape(-1, 1538)
-    .cumsum(axis=1, dtype=np.int32)
-)
-for _, X, Z, spacing, nx, nz, left, top, _zoom in sorted(
-    json.loads(Path("data/yosemite-grids.json").read_text()), key=lambda grid: -grid[3]
-):
-    px = (x - X) / spacing
-    pz = (z - Z) / spacing
-    delta = np.minimum(np.minimum(px, nx - 1 - px), np.minimum(pz, nz - 1 - pz))
-    ph = map_coordinates(
-        sierras[top : top + nz, left : left + nx], [pz, px], order=1, mode="nearest"
-    )
-    weight = np.clip(delta / 22, 0, 1)
-    h = h + (ph - h) * weight
-for stem in ("mountain", "water", "southern"):
-    mask = np.unpackbits(np.fromfile(f"data/{stem}-mask.bin", dtype=np.uint8)).reshape(
-        (4096, 4096)
-    )
+    for _, X, Z, spacing, nx, nz, left, top, _zoom in sorted(
+        json.loads(Path(f"data/{source}-grids.json").read_text()),
+        key=lambda grid: -grid[3],
+    ):
+        region = (
+            (x >= X)
+            & (x <= X + (nx - 1) * spacing)
+            & (z >= Z)
+            & (z <= Z + (nz - 1) * spacing)
+        )
+        px = (x[region] - X) / spacing
+        pz = (z[region] - Z) / spacing
+        delta = np.minimum(np.minimum(px, nx - 1 - px), np.minimum(pz, nz - 1 - pz))
+        ph = map_coordinates(
+            dem[top : top + nz, left : left + nx], [pz, px], order=1, mode="nearest"
+        )
+        weight = np.clip(delta / 22, 0, 1)
+        h[region] += (ph - h[region]) * weight
+for stem in ("mountain", "water", "southern", "pacific"):
+    if stem != "pacific":
+        mask = np.unpackbits(
+            np.fromfile(f"data/{stem}-mask.bin", dtype=np.uint8)
+        ).reshape((4096, 4096))
+    if stem == "pacific":
+        mask = (
+            np.fromfile("data/pacific-distance.bin", dtype=np.uint8).reshape(4096, 4096)
+            >= 128
+        )
     for X, Z, stepSize, U, V, W, H in json.loads(
         Path(f"data/{stem}-regions.json").read_text()
     ):

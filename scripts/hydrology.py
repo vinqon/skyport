@@ -32,7 +32,7 @@ westCounties = (
     ["06" + id for id in counties]
     + [
         "06" + id
-        for id in "003 035 057 063 091 109 051 043 019 027 031 039 107".split()
+        for id in "003 035 057 063 091 109 051 043 019 027 031 039 107 029 079 083 111".split()
     ]
     + ["32" + id for id in "001 005 019 029 031 510 027".split()]
 )
@@ -69,6 +69,21 @@ southern_regions = [
     [233000, -18450, 7, 0, 3200, 3072, 896],
     [219000, 84000, 21, 3072, 2048, 1024, 1024],
     [148000, 18000, 24, 3072, 3072, 1024, 1024],
+]
+
+
+# A 4096-square atlas contains the regional coastline and inset signed
+# distance fields. The unused lower right patch holds procedural noise.
+pacific_regions = [
+    [5000, 116000, 92, 0, 0, 2440, 2500],
+    [34600, 120000, 9, 2440, 0, 1656, 1600],
+    [38500, 134200, 7, 2440, 1600, 1656, 1600],
+    [46500, 145000, 27, 2440, 3200, 1100, 896],
+    [61000, 166500, 26, 0, 2500, 1220, 798],
+    [76000, 186000, 32, 1220, 2500, 1220, 798],
+    [90000, 209000, 34, 0, 3298, 1220, 798],
+    [125500, 244000, 14, 1220, 3298, 1220, 798],
+    [128500, 255000, 30, 3540, 3200, 550, 600],
 ]
 
 
@@ -112,6 +127,7 @@ def raster():
     render(land, water, regions, "water", [])
     render(land, water, mountain_regions, "mountain", lake)
     render(land, water, southern_regions, "southern", [])
+    render(land, water, pacific_regions, "pacific", [])
 
 
 def render(land, water, zones, stem, lake):
@@ -163,7 +179,20 @@ def render(land, water, zones, stem, lake):
             round(100 * (1 - np.array(mask).mean() / 255), 1),
             "%",
         )
-    Path(f"data/{stem}-mask.bin").write_bytes(np.packbits(result).tobytes())
+    if stem == "pacific":
+        from scipy.ndimage import distance_transform_edt
+
+        signed = np.zeros_like(result)
+        for _, _, step, u, v, w, h in zones:
+            part = result[v : v + h, u : u + w] > 0
+            cells = distance_transform_edt(part) - distance_transform_edt(~part)
+            metres = (cells - 0.5 * np.sign(cells)) * step
+            signed[v : v + h, u : u + w] = np.rint(
+                128 + np.clip(np.sign(metres) * np.sqrt(abs(metres)) * 4, -127, 127)
+            ).astype("uint8")
+        Path("data/pacific-distance.bin").write_bytes(signed.tobytes())
+    else:
+        Path(f"data/{stem}-mask.bin").write_bytes(np.packbits(result).tobytes())
     import json
 
     Path(f"data/{stem}-regions.json").write_text(json.dumps(zones, indent=1) + "\n")

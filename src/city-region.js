@@ -1,3 +1,6 @@
+import { coastalPhotos, coastalCities } from "./coast.js";
+import coastGrids from "../data/coast-grids.json";
+import coastRelief from "../data/coast-relief.bin";
 import { centralLocations, southernRange } from "./yosemite.js";
 import valleyAtlas from "../data/yosemite-relief.bin";
 import valleyGrids from "../data/yosemite-grids.json";
@@ -47,6 +50,20 @@ function unpack() {
   return field;
 }
 const samples = unpack();
+// The coastal atlas shares the existing westHeights texture's green channel.
+function unpackCoast() {
+  const heights = parseElevations(coastRelief);
+  const out = new Int16Array(side * rows);
+  for (let i = 0; i < heights.length; i += 1538) {
+    let y = 0;
+    for (let j = 0; j < 1538; j++) {
+      y += heights[i + j];
+      out[(i / 1538) * side + j] = Math.max(-30, y * 2);
+    }
+  }
+  return out;
+}
+const coastSamples = unpackCoast();
 const regions = patches.map(([name, x, z, step, n, i, j]) => ({
   name,
   x,
@@ -101,7 +118,31 @@ regions.splice(
       };
     }),
 );
-function at(x, z) {
+const coastal = [...coastGrids]
+  .sort((a, b) => b[3] - a[3])
+  .map(([name, x, z, d, n, m, i, j]) => {
+    const rx = (n - 1) * 0.5 * d,
+      rz = (m - 1) * 0.5 * d;
+    return {
+      name,
+      x: x + rx,
+      z: z + rz,
+      step: d,
+      rx,
+      rz,
+      a: i + (n - 1) * 0.5,
+      b: j + (m - 1) * 0.5,
+      blend: d > 100 ? 11500 : d > 50 ? 2200 : d < 12 ? 260 : 850,
+      centralCoast: true,
+    };
+  });
+// Monterey's existing 31.25 m grid takes priority in the overlap.
+regions.splice(
+  regions.findIndex((item) => item.name === "East Bay"),
+  0,
+  ...coastal,
+);
+function at(x, z, samples) {
   const i = Math.floor(x),
     j = Math.floor(z),
     k = i + j * side;
@@ -122,26 +163,33 @@ export function regionHeight(x, z, y) {
     const edge = Math.min(p.rx - Math.abs(u), p.rz - Math.abs(v));
     if (edge <= 0 || (!i && d <= 94000)) continue;
     const weight = Math.min(1, edge / p.blend, i ? 1 : (d - 94000) / 5000);
-    y += (at(p.a + u / p.step, p.b + v / p.step) - y) * weight;
+    y +=
+      (at(
+        p.a + u / p.step,
+        p.b + v / p.step,
+        p.centralCoast ? coastSamples : samples,
+      ) -
+        y) *
+      weight;
   }
   return y;
 }
 const num = (v) => Number(v).toFixed(4);
 export const heightShader = regions
   .map(
-    ({ x, z, step, rx, rz, a, b, blend }, i) => `{
+    ({ x, z, step, rx, rz, a, b, blend, centralCoast }, i) => `{
  vec2 offset=p-vec2(${num(x)},${num(z)});
  float insideTile=min(${num(rx)}-abs(offset.x),${num(rz)}-abs(offset.y));
  if(insideTile>0.){
  vec2 uv=(vec2(${num(a + 0.5)},${num(b + 0.5)})+offset/${num(step)})/vec2(3590.,4096.);
  float blendWeight=min(1.,insideTile/${num(blend)})${i ? "" : "*clamp((r-94000.)/5000.,0.,1.)"};
- el=mix(el,texture2D(westHeights,uv).r,blendWeight);
+ el=mix(el,texture2D(westHeights,uv).${centralCoast ? "g" : "r"},blendWeight);
  }
 }`,
   )
   .join("\n");
 export function westTexture(heightMap) {
-  return heightMap(samples, side, rows);
+  return heightMap(samples, side, rows, coastSamples);
 }
 
 // Only one local image is resident on the GPU, whichever tile is nearest.
@@ -151,6 +199,7 @@ const photos = [
   [sts, -50000, -109000, 26000],
 ];
 export function regionImages(uniforms) {
+  const coastMap = coastalPhotos(uniforms);
   const centralMap = southernRange(uniforms);
   const mountainMap = sierraBackground(uniforms);
   const loader = new T.TextureLoader();
@@ -163,6 +212,7 @@ export function regionImages(uniforms) {
       tex: loader.load(src),
     })),
     ...tiled.map((item) => ({ ...item })),
+    ...coastalCities.map((item) => ({ ...item })),
     ...centralLocations.map((item) => ({ ...item })),
     ...mountainLocations.map((item) => ({ ...item })),
   ];
@@ -176,6 +226,7 @@ export function regionImages(uniforms) {
   return (camera) => {
     mountainMap(camera);
     centralMap(camera);
+    coastMap(camera);
     const { x, z } = camera.position;
     let best = 24000,
       next = null;

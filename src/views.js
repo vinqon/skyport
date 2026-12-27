@@ -1,3 +1,10 @@
+import {
+  upperRail,
+  auxiliaryHardware,
+  displayHardware,
+  trimPlates,
+} from "./deck-hardware.js";
+import { deckAccessories } from "./deck-field.js";
 import { combiner } from "./aircraft-combiner.js";
 import { glareshield } from "./aircraft-glareshield.js";
 import { deckFinish } from "./aircraft-deck-finish.js";
@@ -316,6 +323,7 @@ export function makeDeck() {
           ).rotation.x = Math.PI / 2;
       }
     }
+    auxiliaryHardware(groupPanel, top);
     return groupPanel;
   }
   const overheadBody = plate(true);
@@ -613,6 +621,9 @@ export function makeDeck() {
   sphere(stick, 0xd34029, 0.017, 0.111, -0.021, 0.014);
   pad(body, 0x35404b, 1.132, -0.775, -0.38, 0.148, 0.455, 0.426, 0.031);
   pad(body, 0x131c22, 1.132, -0.551, -0.38, 0.131, 0.014, 0.247, 0.005);
+  displayHardware(display);
+  const rails = upperRail(world);
+  const updateAccessories = deckAccessories(world, body, buttons);
   const updateGlare = glareshield(body, display, front);
   bake(pedestalBody);
   bake(body);
@@ -649,7 +660,9 @@ export function makeDeck() {
       cam.fov = camera.fov;
       cam.updateProjectionMatrix();
       cam.rotation.set(-0.167 + tilt, -look, 0, "YXZ");
+      rails(f);
       updateHUD(f, look, tilt, time);
+      updateAccessories(f, time, look, tilt);
       updateGlare(f);
       updateFinish(f, light);
       yoke.visible = f.a.brand === "BOEING";
@@ -670,11 +683,20 @@ export function makeDeck() {
       secondYoke.visible = yoke.visible;
       secondStick.visible = stick.visible;
       secondYoke.rotation.copy(yoke.rotation);
-      for (const [k, arm] of wipers)
-        arm.rotation.z =
-          sys.bus && sys.wiper
-            ? -k * (0.71 - 0.71 * Math.cos(f.simTime * 4.7))
-            : 0;
+      for (const [k, arm] of wipers) {
+        const upper = f.a.i >= 3;
+        const sweep =
+          sys.bus && sys.wiper ? 0.71 - 0.71 * Math.cos(f.simTime * 4.7) : 0;
+        if (upper) {
+          arm.position.set(k < 0 ? -0.586 : 0.453, 0.342, -0.853);
+          arm.scale.set(0.762, -0.935, 1);
+          arm.rotation.z = k * (0.028 + sweep);
+        } else {
+          arm.position.set(k * 0.798, -0.205, -1.05);
+          arm.scale.set(1, 1, 1);
+          arm.rotation.z = -k * sweep;
+        }
+      }
       for (const { knob, id } of knobs) {
         const val =
           id === "dim" || id === "brightness"
@@ -690,6 +712,7 @@ export function makeDeck() {
       if (time - prev > 0.049 || f !== previousFlight) {
         for (const { top, t, m } of aux) {
           auxPanel(t.image.getContext("2d"), f, top ? "overhead" : "pedestal");
+          trimPlates(t.image.getContext("2d"), f, top);
           t.needsUpdate = true;
           m.material.color.setScalar(sys.bus && sys.backlight ? 1 : 0.66);
         }

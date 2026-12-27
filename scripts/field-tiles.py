@@ -59,6 +59,8 @@ if __name__ == "__main__":
                 "KRNO",
                 "KMER",
                 "KFAT",
+                "KSBP",
+                "KSMX",
             ):
                 continue
             L = 15

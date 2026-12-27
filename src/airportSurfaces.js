@@ -1,3 +1,4 @@
+import { wetness } from "./rain.js";
 import * as T from "three";
 import { rng, texture } from "./mesh.js";
 import { data } from "./world.js";
@@ -143,6 +144,7 @@ varying vec3 vAerodrome;
 uniform sampler2D apronGrain;
 uniform sampler2D apronWear;
 uniform sampler2D apronShadow;
+uniform float wetness;
 float aprHash(vec2 cell){
  vec3 q=fract(cell.xyx*vec3(.1031,.1030,.0973));
  q+=dot(q,q.yzx+33.33);
@@ -255,6 +257,7 @@ export function airportSurfaces() {
     mat.defines = { ...mat.defines, ["APR_" + kind]: 1 };
     mat.customProgramCacheKey = () => "airport-" + kind;
     mat.onBeforeCompile = (shader) => {
+      shader.uniforms.wetness = wetness;
       shader.uniforms.apronGrain = { value: grain };
       shader.uniforms.apronWear = { value: wear };
       shader.uniforms.apronShadow = { value: image };
@@ -274,6 +277,17 @@ export function airportSurfaces() {
           "#include <color_fragment>\n" +
             (kind === "FACADE" ? facadeDetail : floorDetail),
         );
+      if (kind === "ASPHALT" || kind === "CONCRETE" || kind === "PAINT") {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          "#include <roughnessmap_fragment>",
+          `
+          #include <roughnessmap_fragment>
+          float pooled=wetness*smoothstep(-.23,.138,oil+area+.24*wash);
+          roughnessFactor=mix(roughnessFactor,.135,.52*wetness+.43*pooled);
+          diffuseColor.rgb*=1.-.32*wetness-.17*pooled;
+         `,
+        );
+      }
       if (kind === "FACADE") {
         shader.fragmentShader = shader.fragmentShader.replace(
           "#include <roughnessmap_fragment>",

@@ -64,6 +64,22 @@ export const viewsites = [
     "棒球场、看台和市中心街区",
     48,
   ],
+  [
+    "比克斯比桥",
+    "Bixby Creek Bridge Big Sur",
+    [41832, 123, 138479],
+    [41738, 66, 138600],
+    "沿海公路的拱桥、桥台和峡谷",
+    49,
+  ],
+  [
+    "莫罗岩",
+    "Morro Rock Morro Bay California",
+    [133420, 225, 250340],
+    [133040, 80, 249850],
+    "火山岩、近岸白浪和港口",
+    48,
+  ],
 ];
 export function createVisits(camera, sun, renderer, enter, leave, inspect) {
   const $ = (id) => document.getElementById(id);
@@ -120,7 +136,9 @@ export function createVisits(camera, sun, renderer, enter, leave, inspect) {
       $("siteRef").href =
         "https://www.google.com/maps/search/" + encodeURIComponent(query);
     $("siteIndex").textContent =
-      "0" + (index + 1) + " / " + String(sites.length).padStart(2, "0");
+      String(index + 1).padStart(2, "0") +
+      " / " +
+      String(sites.length).padStart(2, "0");
     center.set(...target);
     const v = V(...eye).sub(center);
     d = v.length();

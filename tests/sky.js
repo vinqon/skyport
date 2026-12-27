@@ -49,12 +49,19 @@ try {
   await p.locator("#clouds").click();
   await mode("多云");
   await key("k");
+  await mode("阵雨");
+  await snap("rain");
+  await key("k");
   await mode("晴空");
   await key("k");
   await key("1");
   await p.waitForSelector("#near");
   await key("e");
   for (const [id, label] of [
+    ["bixby", "比克斯比桥"],
+    ["morro", "莫罗湾"],
+    ["pismo", "皮斯莫海滩"],
+    ["bigsur", "大苏尔海岸"],
     ["bridge", "金门大桥"],
     ["high", "万米巡航"],
     ["valley", "优胜美地谷"],
@@ -68,6 +75,8 @@ try {
     if (id === "bridge" || id === "high") {
       await key("k");
       await snap(id + "-overcast");
+      await key("k");
+      await snap(id + "-rain");
       await key("k");
       await snap(id + "-clear");
       await key("k");

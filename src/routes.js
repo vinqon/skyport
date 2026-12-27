@@ -2,6 +2,39 @@
 // Route points are in km relative to the SFO origin. Terminal segments are
 // generated in runway axes to keep each simulated glide path lined up.
 const paths = {
+  KSBP: {
+    via: [
+      [-10, -7],
+      [-16, -6],
+      [-18, 27],
+      [1, 77],
+      [31, 123],
+      [39, 139],
+      [53, 159],
+      [82, 200],
+      [110, 228],
+      [126, 247],
+    ],
+    side: 0,
+    h: 2730,
+  },
+  KSMX: {
+    via: [
+      [-10, -7],
+      [-16, -6],
+      [-18, 27],
+      [1, 77],
+      [31, 123],
+      [39, 139],
+      [53, 159],
+      [82, 200],
+      [110, 228],
+      [129, 250],
+      [136, 272],
+    ],
+    side: 0,
+    h: 2910,
+  },
   KMER: {
     via: [
       [-9, -20],
@@ -181,6 +214,8 @@ const paths = {
   },
 };
 export const fieldNames = {
+  KSBP: "圣路易斯奥比斯波",
+  KSMX: "圣玛丽亚",
   KMER: "卡斯尔",
   KFAT: "弗雷斯诺",
   KMHR: "马瑟",

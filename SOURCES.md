@@ -29,7 +29,7 @@
 ## 本轮影像与机场细节
 
 - [美国国家地图航空影像](https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer)来自美国地质调查局和美国农业部。各区域范围、署名、采样尺度和地形处理见 [CITY.md](CITY.md)。
-- [美国联邦航空管理局进近指示灯说明](https://www.faa.gov/about/office_org/headquarters_offices/ato/service_units/techops/navservices/lsg/papi)用于参考红白灯的含义。游戏中三个练习入口的灯位及切换角度均为估计值。
+- [美国联邦航空管理局进近指示灯说明](https://www.faa.gov/about/office_org/headquarters_offices/ato/service_units/techops/navservices/lsg/papi)用于参考红白灯的含义。游戏中各练习入口的灯位及切换角度均为估计值。
 - 机场道路、停车区域和轨道沿用旧金山 OpenStreetMap 切片。地表污迹、线路磨损、窗面反光与交通工具的分布由程序模拟。
 
 ## 北加州扩展
@@ -63,3 +63,11 @@
 - 弗雷斯诺与卡斯尔机场使用 OurAirports 跑道端点、开放街图平面和美国国家地图第 15 级影像。另核对了[弗雷斯诺机场公布的布局图](https://flyfresno.com/wp-content/uploads/2025/06/Appendix-A_ALP_FAT-ATCT-1.pdf#page=7)。游戏不还原管制与真实进场程序。场地按统一海拔整平，路面细节与塔台外形有简化。
 - 对照[美国国家气象局的云层说明](https://www.weather.gov/source/zhu/ZHU_Training_Page/clouds/cloud_development/clouds.htm)处理积云平底和起伏的云顶。低空散射和高空大气色调为视觉近似。体积云由离线三维噪声生成，程序根据视线积分密度、估计遮光并向地面投影。云量由玩家选择。高空薄云为独立的二维效果，晴空模式只关闭低空积云。云层没有实时数据，不改变飞行动力。重建密度数据使用 Python 3 的 NumPy、SciPy 运行 `scripts/cloud-volume.py`。
 - 机型外形依据、选用的发动机版本及厂商参考链接见 [AIRFRAME.md](AIRFRAME.md)。可打开[机队观察](previews/fleet.html)逐机对比。
+
+
+## 中央海岸与雨天飞行
+
+- 参照 [Google 地图比克斯比桥照片](https://www.google.com/maps/search/Bixby+Creek+Bridge+Big+Sur)中的桥拱、混凝土桥墩、立柱和公路转弯，及[莫罗岩照片](https://www.google.com/maps/search/Morro+Rock+Morro+Bay+California)中的岩体色调、坡面和水线。照片只作为视觉参照。地形与道路使用[海岸资料](COAST.md)中列出的开放数据。
+- 圣路易斯奥比斯波和圣玛丽亚机场使用 OurAirports 跑道端点、开放街图和美国国家地图影像。另核对了[圣路易斯奥比斯波机场规划图](https://sloairport.com/wp-content/uploads/2024/02/Master-Plan.pdf#page=165)。本游戏使用局部平面投影，机场跑道长度由投影后的端点计算，可能与公布长度有差异。
+- 参考[美国联邦航空管理局机场标志标准](https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC-150-5340-18H-Airport-Signs.pdf#page=73)的黑底白字跑道剩余距离标志和[飞行员手册中的灯光说明](https://www.faa.gov/air_traffic/publications/media/AIM_Basic_dtd_12-24-26_Final.pdf#page=92)。距离数字以千英尺为单位，灯光方向、颜色和数量按游戏近似布置，未核对每条跑道的实际安装清单。
+- 新版驾驶舱参考文献和简化范围见[机长视角与仪表](COCKPIT.md)。雨天效果用本地程序模拟。机坪和主要跑道局部反射当前机队，机场建筑与其他景物没有全部反射，未模拟湿跑道制动、阵风、积冰或即时天气。

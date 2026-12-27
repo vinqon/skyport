@@ -1,3 +1,4 @@
+import { airfieldLights } from "./airfield-lights.js";
 import { internationalHall } from "./bay-icons.js";
 import { otherAirports } from "./terminals.js";
 import { roads, parking, tracks, parkingLanes } from "./airportAccess.js";
@@ -298,7 +299,7 @@ function rubber() {
     }
   });
 }
-// In the three practice approaches the four lamps form a simplified visual
+// In the practice approaches the four lamps form a simplified visual
 // slope indicator. Project a red/white fan in world space so every cockpit
 // and wing camera sees the colour associated with its own viewing angle.
 function approachLamps(base, r) {
@@ -374,6 +375,7 @@ function runway(g, r, surfaces, skid) {
   const material = surfaces.asphalt;
   const base = group(g, r.x, r.y, r.z);
   base.rotation.y = -r.h;
+  airfieldLights(base, r, destinations.includes(r));
   if (destinations.includes(r)) approachLamps(base, r);
   const m = group(base),
     w = r.width,

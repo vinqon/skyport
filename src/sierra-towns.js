@@ -1,3 +1,5 @@
+import { coastLandmarks } from "./coast-landmarks.js";
+import coastal from "../data/coast-towns.bin";
 import { cascades, diamond } from "./yosemite-sites.js";
 import fresno from "../data/yosemite-landmarks.json";
 import * as T from "three";
@@ -69,8 +71,8 @@ function blocks(scene, height, obstacle, raw) {
   for (let off = 0; off < data.length;) {
     const ix = data[off],
       iz = data[off + 1],
-      baseX = 98000 + 4000 * ix,
-      baseZ = -234000 + 4000 * iz;
+      baseX = (raw === coastal ? 30000 : 98000) + 4000 * ix,
+      baseZ = (raw === coastal ? 120000 : -234000) + 4000 * iz;
     let end = off + 10;
     while (end < data.length && data[end] === ix && data[end + 1] === iz)
       end += 10;
@@ -169,8 +171,10 @@ function center(scene, height, obstacle, places, original) {
 export function towns(scene, height, obstacle) {
   blocks(scene, height, obstacle, raw);
   blocks(scene, height, obstacle, additional);
+  blocks(scene, height, obstacle, coastal);
   center(scene, height, obstacle, places, true);
   center(scene, height, obstacle, fresno, false);
   cascades(scene, height);
   diamond(scene, height, obstacle);
+  coastLandmarks(scene, height, obstacle);
 }

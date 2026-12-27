@@ -1,12 +1,8 @@
+import { primary, standby, propulsion } from "./deck-displays.js";
 import { trip } from "./routes.js";
-import {
-  setting,
-  pressureAltitude,
-  clockText,
-  electrical,
-} from "./avionics.js";
+import { setting, clockText, electrical } from "./avionics.js";
 import { dialList, autopilotKeys, switches, switchState } from "./panels.js";
-import { kt, rad, air } from "./flight.js";
+import { kt, rad } from "./flight.js";
 export const heading = (h) =>
   String(((Math.round(h / rad) % 360) + 360) % 360).padStart(3, "0");
 const lime = "#70f4b2",
@@ -19,7 +15,7 @@ export function cockpit(c, W, H, f) {
   const w = 1600;
   c.save();
   c.scale(W / w, W / w);
-  const color = f.a.brand === "AIRBUS" ? "#415566" : "#514f48";
+  const color = ["#445d73", "#615850", "#394755", "#394e62", "#3c5263"][f.a.i];
   const grad = (y, b, ...stops) => {
     let g = c.createLinearGradient(0, y, 0, b);
     stops.forEach((s, i) => g.addColorStop(i / (stops.length - 1), s));
@@ -110,10 +106,19 @@ export function cockpit(c, W, H, f) {
     lit = s.backlight && s.bus;
   const label = lit ? "#ffe4b4" : "#d0d8db";
   const selected = ["speed", "heading", "altitude", "vs"];
+  const boeing = f.a.brand === "BOEING";
   for (let i = 0; i < 4; i++) {
     const x = 512 + i * 159,
       id = selected[i];
-    txt(["SPD • KT", "HDG • T", "ALT • FT", "V/S • FPM"][i], x, 17, 11, label);
+    txt(
+      (boeing
+        ? ["IAS   KT", "HEADING", "ALTITUDE", "VERT SPEED"]
+        : ["SPD • KT", "HDG • T", "ALT • FT", "V/S • FPM"])[i],
+      x,
+      17,
+      11,
+      label,
+    );
     rect(x - 46, 20, 92, 25, "#0a1118", 3, "#1e2830");
     if (s.bus)
       txt(
@@ -125,7 +130,7 @@ export function cockpit(c, W, H, f) {
         x,
         40,
         20,
-        amber,
+        boeing ? white : amber,
       );
   }
   for (const [id, name, x, y] of dialList) {
@@ -152,7 +157,15 @@ export function cockpit(c, W, H, f) {
       5,
       s.bus && (setting(f, id) || s.busTest) ? lime : "#222f38",
     );
-    txt(name, x, 52, 10, label);
+    txt(
+      boeing
+        ? { ap: "CMD", athr: "A/T", app: "APP", fd: "FD" }[id] || name
+        : name,
+      x,
+      52,
+      10,
+      label,
+    );
   }
   for (const [id, name, x, y] of switches) {
     const status = switchState(f, id),
@@ -206,104 +219,7 @@ export function cockpit(c, W, H, f) {
     c.restore();
     return;
   }
-  c.save();
-  c.translate(375, 221);
-  c.beginPath();
-  c.rect(-94, -89, 188, 192);
-  c.clip();
-  c.save();
-  c.rotate(-f.bank);
-  c.translate(0, (f.pitch / rad) * 3.25);
-  rect(-400, -450, 800, 450, grad(-110, 0, "#115ba1", "#58a1d9"));
-  rect(-400, 0, 800, 450, grad(0, 110, "#ad6940", "#653b27"));
-  line(-300, 0, 300, 0, white, 2.6);
-  for (let i = -8; i <= 8; i++)
-    if (i) {
-      const y = -i * 16.25,
-        l = i % 2 ? 12 : 25;
-      line(-l, y, l, y, white, 1.6);
-      if (!(i % 2)) txt(Math.abs(i * 5), 40, y + 4, 11);
-    }
-  c.restore();
-  for (let i = -6; i <= 6; i++) {
-    c.save();
-    c.rotate(i * 0.17453);
-    line(0, -83, 0, i % 3 ? -77 : -72, white);
-    c.restore();
-  }
-  poly(
-    [
-      [-6, -72],
-      [6, -72],
-      [0, -81],
-    ],
-    amber,
-  );
-  for (let i of [-1, 1])
-    poly(
-      [
-        [i * 73, -3],
-        [i * 26, -3],
-        [i * 26, 9],
-        [i * 32, 9],
-        [i * 32, 3],
-        [i * 73, 3],
-      ],
-      ink,
-      amber,
-    );
-  if (s.fd) {
-    const targetBank = Math.max(
-      -0.5,
-      Math.min(0.5, Math.sin(setting(f, "heading") * rad - f.h) * 1.6),
-    );
-    const targetPitch = f.ground
-      ? 0
-      : Math.max(
-          -0.18,
-          Math.min(
-            0.18,
-            (setting(f, "altitude") - pressureAltitude(f)) * 0.0001,
-          ),
-        ) +
-        rad * 3;
-    const x = Math.max(-66, Math.min(66, (targetBank - f.bank) * 110)),
-      y = Math.max(-62, Math.min(62, (f.pitch - targetPitch) * 180));
-    line(x, -45, x, 45, lime, 2.3);
-    line(-55, y, 55, y, lime, 2.3);
-  }
-  rect(-3, -3, 6, 6, amber);
-  c.restore();
-  for (let i of [-1, 1]) {
-    const x = i === 1 ? 489 : 257,
-      v = i === 1 ? pressureAltitude(f) : f.ias * kt,
-      d = i === 1 ? 100 : 10;
-    rect(x - 26, 134, 52, 174, "#2e3946");
-    for (let j = -3; j <= 3; j++) {
-      const value = (Math.floor(v / d) + j) * d,
-        y = 221 - ((value - v) * 37) / d;
-      if (y < 138 || y > 307 || value < 0) continue;
-      txt(value, x, y + 4, 12);
-      line(x - i * 20, y, x - i * 26, y, white, 1.4);
-    }
-    rect(x - 30, 208, 60, 27, ink, 2, amber);
-    txt(Math.round(v), x, 228, 17, lime);
-  }
-  txt(
-    f.autopilot
-      ? (s.athr ? "SPD  " : "MAN  ") +
-          (f.autopilot === "app" ? "G/S   LOC" : "ALT   HDG")
-      : "MAN     " + (f.ground ? "GROUND" : "FLIGHT"),
-    375,
-    124,
-    14,
-    lime,
-  );
-  txt("M " + f.mach.toFixed(3), 264, 326, 13, cyan);
-  txt("QNH " + s.baro, 479, 326, 13, cyan);
-  txt(s.athr ? "A/THR" : "MAN THR", 262, 353, 12, s.athr ? lime : cyan);
-  txt(Math.round(f.vs * 197) + " FPM", 469, 353, 12, cyan);
-  txt(s.fd ? "FD" : "", 375, 353, 12, lime);
+  primary(c, f);
   c.save();
   c.beginPath();
   c.rect(564, 103, 280, 264);
@@ -395,54 +311,7 @@ export function cockpit(c, W, H, f) {
     cyan,
   );
   if (s.enginePage === 0) {
-    const engines = f.a.i === 4 ? 4 : 2;
-    for (let i = 0; i < engines; i++) {
-      const x = 902 + ((i + 0.5) * 234) / engines;
-      for (let j = 0; j < 2; j++) {
-        const y = 159 + j * 77,
-          r = engines === 4 ? 23 : 32,
-          v =
-            (i < engines / 2 ? s.spoolLeft : s.spoolRight) *
-            (j ? 0.37 + f.power * 0.51 : 0.2 + f.power * 0.78);
-        c.beginPath();
-        c.arc(x, y, r, Math.PI, Math.PI * 2.14);
-        c.strokeStyle = white;
-        c.lineWidth = 2;
-        c.stroke();
-        line(
-          x,
-          y,
-          x - r * Math.cos(v * Math.PI),
-          y - r * Math.sin(v * Math.PI),
-          lime,
-          3,
-        );
-        txt(
-          j ? Math.round(v * 921) : (v * 100).toFixed(1),
-          x,
-          y + 19,
-          15,
-          lime,
-        );
-      }
-    }
-    txt("N1 %", 1018, 118, 12, cyan);
-    txt("EGT °C", 1018, 200, 12, cyan);
-    txt(
-      f.a.name + "   " + Math.round(f.a.m / 1000) + " T",
-      1018,
-      285,
-      16,
-      white,
-    );
-    txt(
-      "FLAPS  " + f.flaps + "    " + (f.gear ? "GEAR DN" : "GEAR UP"),
-      1018,
-      313,
-      14,
-      lime,
-    );
-    txt("ENG    1 / 3", 1018, 352, 13, cyan);
+    propulsion(c, f);
   } else {
     const rows =
       s.enginePage === 1
@@ -475,31 +344,7 @@ export function cockpit(c, W, H, f) {
     });
   }
   if (!s.standbyPage) {
-    txt(
-      f.park ? "PARK BRK" : f.brake ? "BRAKE" : "STANDBY",
-      1285,
-      129,
-      14,
-      f.brake ? amber : white,
-    );
-    circle(1285, 207, 59, "#141d28", "#5d6870");
-    txt(Math.round(f.ias * kt) + " KT", 1285, 203, 18, lime);
-    txt(pressureAltitude(f) + " FT", 1285, 230, 17);
-    txt(
-      "SAT " + Math.round(air(f.y).temp - 273.15) + " °C",
-      1285,
-      294,
-      15,
-      cyan,
-    );
-    for (let i = 0; i < 3; i++)
-      rect(
-        1233 + i * 42,
-        309,
-        27,
-        11,
-        f.gearPos > 0.98 ? lime : f.gearPos > 0 ? amber : ink,
-      );
+    standby(c, f);
   } else if (s.standbyPage === 1) {
     txt("CHRONO", 1285, 141, 15, cyan);
     txt(clockText(s.chrono), 1285, 214, 33, lime);

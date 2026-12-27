@@ -1,6 +1,6 @@
 import * as T from "three";
 import { V, rng } from "./mesh.js";
-const plateColours = [0x8faecd, 0xbe9774, 0x93a4aa, 0xa1aeb5, 0x88a1b4].map(
+const plateColours = [0x85accd, 0xc99d70, 0x819299, 0x93acc0, 0x7d93ae].map(
   (v) => new T.Color(v),
 );
 const seaLevelSun = V(0.67, 0.57, 0.42).normalize();
@@ -42,6 +42,7 @@ const grainLighting = `
  uniform vec3 cabinColour;
  uniform vec3 keyDirection;
  uniform float dome;
+ uniform float power;
  float pixelStripe(vec2 x){
    return fract(52.982*fract(dot(x,vec2(.06711,.005838))));
  }
@@ -115,13 +116,21 @@ function surfaceShader(material, state) {
  float recess=1.-.31*exp(-30.*abs(p.z+.74))*smoothstep(.2,.7,-p.y);
  float lower=1.-.26*step(-.514,p.z)*(1.-smoothstep(-.759,-.645,p.y));
  float shade=sill*bounce*recess*lower;
+ float wells=smoothstep(.43,.54,-p.y)*smoothstep(.27,.57,-p.z);
+ float hoodShadow=(1.-smoothstep(.015,.079,abs(p.y+.247)))*smoothstep(.46,.78,-p.z);
+ float strap=exp(-18.*abs(p.z-.057))*smoothstep(.021,.18,p.z);
+ shade*=1.-.116*wells-.22*hoodShadow-.146*strap;
  vec3 worldNormal=inverseTransformDirection(normal,viewMatrix);
  float skyLight=.5+.5*worldNormal.y;
  float nDotL=max(0.,dot(worldNormal,keyDirection));
  vec3 direct=vec3(1.,.839,.647)*nDotL*sun*1.87;
  vec3 edge=vec3(.431,.648,.758)*pow(1.-abs(dot(normalize(vViewPosition),normal)),3.1);
  vec3 fill=vec3(.918,.716,.53)*dome*.74+vec3(.425,.558,.688)*skyLight*.39;
- outgoingLight=(outgoingLight*(.71+.52*sun)+diffuseColor.rgb*(fill+direct))*shade;
+ float footGlow=exp(-length((p-vec3(-.215,-.862,-.706))*vec3(4.5,6.,6.)))*.54;
+ float stickGlow=exp(-length((p-vec3(-.778,-.48,-.394))*vec3(5.,7.,5.)))*.59;
+ float warmth=(footGlow+stickGlow)*power;
+ outgoingLight=(outgoingLight*(.759+.52*sun)+diffuseColor.rgb*(fill+direct+vec3(2.44,.93,.215)*warmth))*shade;
+ outgoingLight+=vec3(.064,.026,.004)*warmth;
  outgoingLight+=edge*(.024+.05*metal+.043*sun)*shade;
  outgoingLight+=vec3(detail*.002);
  #include <opaque_fragment>
@@ -151,7 +160,13 @@ function instrumentShader(material, state) {
  vec3 pigment=dot(outgoingLight,vec3(.214,.717,.069))*cabinColour;
  outgoingLight=mix(outgoingLight,pigment,lacquer*.53);
  outgoingLight*=.977+lacquer*((m.r-.5)*.26+.09*dome);
- float reflection=pow(max(0.,1.-2.1*abs(uvP.x-uvP.y*.29+.13*keyDirection.x)),4.);
+ float reflection=pow(max(0.,1.-1.51*abs(uvP.x-uvP.y*.29+.13*keyDirection.x)),4.);
+ float acrylic=step(.134,uvP.x)*step(uvP.x,.858)*step(uvP.y,.688);
+ float skew=uvP.x+.157*uvP.y;
+ float stripe=smoothstep(.14,.16,skew)*(1.-smoothstep(.37,.39,skew));
+ outgoingLight+=vec3(.63,.794,.94)*(.015*stripe+.008*reflection)*acrylic;
+ float underLip=1.-smoothstep(.773,.957,uvP.y);
+ outgoingLight*=1.-.13*(1.-underLip)*lacquer;
  outgoingLight+=vec3(.694,.841,1.)*(.012+.006*power)*reflection;
  #include <opaque_fragment>
  `,

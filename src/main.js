@@ -1,3 +1,6 @@
+import { puddles } from "./puddles.js";
+import { createRain } from "./rain.js";
+let rain;
 import { exterior } from "./inspection.js";
 import { weather, conditions } from "./cumulus.js";
 import { createVisits } from "./visits.js";
@@ -139,6 +142,7 @@ const stations = [
   [0.33, 0.927, 0.968],
   [0.67, -0.734, 1.465],
   [-0.66, -0.58, 1.11],
+  [-1.047, -0.176, 3.65],
 ];
 function station(index) {
   if (index !== 0) expanded = false;
@@ -504,6 +508,11 @@ function action(code) {
     engage(f, "");
     rate = 1;
     notify("已接管飞机");
+    return;
+  }
+  if (code === "BracketLeft") {
+    changeView(0);
+    station(5);
     return;
   }
   if (["Digit9", "Digit0", "Minus", "Equal"].includes(code)) {
@@ -1018,8 +1027,9 @@ function show(name) {
         ["R / N", "展开滑行图 / 开关绿色路线"],
         ["I", "切换地面推力限速"],
         ["O", "暂停飞行并近看地标"],
+        ["[", "查看侧窗平板或参考卡"],
         ["Z", "暂停并近看飞机，步行时可用 1 至 5 切换机型"],
-        ["K", "切换晴空、散云和多云"],
+        ["K", "切换晴空、散云、多云和阵雨，雨刷可在面板开启"],
         ["T", "对正 28R 后飞往所选机场"],
         ["B", "停机刹车开关"],
         ["空格 / X", "刹车 / 反推"],
@@ -1142,7 +1152,11 @@ game.addEventListener(
       tooltip(e, id);
       return;
     }
-    zoom = clamp(zoom * Math.exp(-e.deltaY * 0.0013), 0.74, 2.35);
+    zoom = clamp(
+      zoom * Math.exp(-e.deltaY * 0.0013),
+      0.74,
+      focus === 5 ? 4.7 : 2.35,
+    );
   },
   { passive: false },
 );
@@ -1178,6 +1192,14 @@ function tooltip(e, id) {
   tip.style.top = clamp(e.clientY - 47, 8, H - tip.offsetHeight - 5) + "px";
 }
 function operate(id, delta) {
+  if (id === "tabletMap") {
+    show("map");
+    return;
+  }
+  if (id.startsWith("tablet")) {
+    flight.systems.tabletPage = +id.slice(-1);
+    return;
+  }
   const f = flight;
   if (
     f.tour &&
@@ -1334,6 +1356,7 @@ function frame(now) {
   }
   if (visits.active) {
     visits.pose();
+    rain.light(camera, elapsed);
     updateSky(camera, elapsed);
     render.render(scene, camera);
   } else if (!panel) {
@@ -1344,8 +1367,10 @@ function frame(now) {
       if (flight) fly(0);
     }
     if (notice < elapsed) $("toast").hidden = true;
+    rain.light(camera, elapsed);
     updateSky(camera, elapsed, flight);
     render.render(scene, camera);
+    rain.draw(camera, flight, !view, look, tilt, elapsed);
     if (flight && !view)
       deck.draw(
         render,
@@ -1408,7 +1433,9 @@ function init() {
   });
   sun.shadow.camera.updateProjectionMatrix();
   updateSky = world(scene, render);
+
   planes = airport(scene);
+  rain = createRain(render, scene, sun, puddles(scene, planes, destinations));
   deck = makeDeck();
   showArrows = groundGuide(scene);
   resize();

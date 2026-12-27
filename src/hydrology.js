@@ -1,3 +1,4 @@
+import { pacificWater, coastalShader } from "./pacific.js";
 import bay from "../data/water-regions.json" with { type: "json" };
 import mountain from "../data/mountain-regions.json" with { type: "json" };
 import packed from "../data/water-mask.bin";
@@ -46,6 +47,10 @@ function index(p, x, z) {
     : ((v + p[4]) << 12) + u + p[3];
 }
 export function mappedWater(x, z) {
+  if (z >= 116000) {
+    const pac = pacificWater(x, z);
+    if (pac !== undefined) return pac;
+  }
   for (const zone of zones) {
     const i = index(zone, x, z);
     if (i >= 0)
@@ -58,11 +63,21 @@ export function mappedWater(x, z) {
 }
 const tahoe = mountain[1];
 export function lakeHeight(x, z, y) {
+  if (z >= 116000 && y < 27) return 0;
   const i = index(tahoe, x, z);
   return i >= 0 && lakeByte(i) ? 1897 : y < 5 ? 0 : y;
 }
 export const shoreShader = `
+#ifdef PACIFIC
+${coastalShader}
+#endif
 float landAt(vec2 ground,float base){
+#ifdef PACIFIC
+ if(ground.y>=116000.){
+  float metres=beachDistance(ground);
+  if(metres<4095.)return smoothstep(-2.,2.,metres);
+ }
+#endif
 ${zones
   .map(
     ([west, north, d, u, v, w, h, channel]) => `{
@@ -82,6 +97,6 @@ float lakeLevel(vec2 p,float el,float land){
  if(cell.x>=0.&&cell.y>=0.&&cell.x<${tahoe[5]}.&&cell.y<${tahoe[6]}.){
    if(texture2D(shadeAtlas,(floor(cell)+vec2(${tahoe[3]}.5,${tahoe[4]}.5))/4096.).a>.5)return 1897.;
  }
- return el<5.?min(0.,el):el;
+ return el<(p.y>=116000.?27.:5.)?min(0.,el):el;
 }
 `;

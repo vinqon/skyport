@@ -5,7 +5,7 @@ import voxel from "../data/cloud-volume.bin";
 // The volume stays in world coordinates. Integrate front to back once per
 // view and use the same result above and below the geometrical horizon.
 export const weather = { value: 1 };
-export const conditions = ["晴空", "散云", "多云"];
+export const conditions = ["晴空", "散云", "多云", "阵雨"];
 const layer = `
 precision highp sampler3D;
 uniform sampler3D volume;
@@ -44,6 +44,9 @@ float sunTransmission(vec3 p){
  return 1.-dim*.39*texture2D(cloudView,u+.5).b;
 }
 vec3 cloudsOver(vec3 original,vec3 ray,float range){
+ float wet=weather>2.5?1.-smoothstep(1450.,3520.,cameraPosition.y-1830.*smoothstep(143000.,225000.,cameraPosition.x)):0.;
+ float rainFade=1.-exp(-range*.00047);
+ original=mix(original,mix(original*vec3(.58,.676,.737),vec3(.549,.613,.669),rainFade),wet);
  if(weather<.5||distance(cloudEye,cameraPosition)>.8)return original;
  vec2 uv=gl_FragCoord.xy/bufferSize;
  vec2 delta=vec2(.61)/vec2(textureSize(cloudView,0));
@@ -58,7 +61,7 @@ vec3 cloudsOver(vec3 original,vec3 ray,float range){
  vec3 shade=mix(vec3(.47,.556,.654),vec3(1.,.994,.964),light);
  float haze=1.-exp(-z/43200.);
  shade=mix(shade,horizon(ray),.65*haze);
- return mix(original,shade,alpha);
+ return mix(original,mix(shade,shade*.44+vec3(.198,.24,.27),wet),alpha);
 }
 `;
 export function skyPass(renderer, uniforms) {

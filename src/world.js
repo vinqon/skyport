@@ -1,3 +1,4 @@
+import { pacificPixels } from "./pacific.js";
 import { skyPass, cloudRead } from "./cumulus.js";
 import { towns } from "./sierra-towns.js";
 import { emeraldBay } from "./sierra-island.js";
@@ -16,7 +17,7 @@ import { atmosphere, reflections, aerial } from "./daylight.js";
 import * as T from "three";
 import { unzlibSync } from "fflate";
 import { clamp, runways, fleet } from "./flight.js";
-import { V, rng } from "./mesh.js";
+import { V } from "./mesh.js";
 import data from "../data/bay.json";
 
 import close from "../data/terrain10.bin";
@@ -288,24 +289,20 @@ const glsl = `
 uniform sampler2D noiseTex;
 uniform vec3 sun;
 uniform float time;
-float noise2(vec2 p){return texture2D(noiseTex,p/256.).r;}
+float noise2(vec2 p){return texture2D(noiseTex,(mod(p,256.)+3800.)/4096.).r;}
 float cloud(vec2 p){return noise2(p)*.53+noise2(p*2.04)*.26+noise2(p*4.13)*.135+noise2(p*8.28)*.075;}
 ${aerial}
 ${cloudRead}
 `;
 export function world(scene, renderer) {
-  const random = rng(9),
-    noiseTex = new T.DataTexture(
-      Uint8Array.from({ length: 65536 }, () => random() * 256),
-      256,
-      256,
-      T.RedFormat,
-    );
+  const noiseTex = new T.DataTexture(pacificPixels(), 4096, 4096, T.RedFormat);
   noiseTex.wrapS = noiseTex.wrapT = T.RepeatWrapping;
   noiseTex.minFilter = noiseTex.magFilter = T.LinearFilter;
   noiseTex.needsUpdate = true;
   const uniforms = {
     ...aerialLayers(),
+    activeStrip: { value: new T.Vector4() },
+    activeWidth: { value: new T.Vector4(0, 0, 0, 0) },
     airframe: { value: new T.Vector4(0, 0, 0, 0) },
     orientation: { value: new T.Vector4(0, 0, 0, 0) },
     westHeights: { value: westTexture(heightMap) },
@@ -344,7 +341,8 @@ export function world(scene, renderer) {
       vertexShader: `
  #include <common>
  #include <logdepthbuf_pars_vertex>
- uniform sampler2D nearMap,fineMap,westHeights,shadeAtlas;
+ #define PACIFIC
+ uniform sampler2D nearMap,fineMap,westHeights,shadeAtlas,noiseTex;
  ${shoreShader}
  varying vec3 v;
  varying float el;
@@ -354,11 +352,14 @@ export function world(scene, renderer) {
  vec2 p=off+floor(cameraPosition.xz/31.25+.5)*31.25;
  // Subdivide close terrain in Yosemite. Blend back to the normal outer
  // rings before the original long-distance falloff begins.
- if(cameraPosition.x>230000.&&cameraPosition.x<258000.&&abs(cameraPosition.z+14600.)<9000.){
+ bool bixby=cameraPosition.x>39100.&&cameraPosition.x<45100.&&abs(cameraPosition.z-138600.)<2600.;
+ bool morro=distance(cameraPosition.xz,vec2(133030.,249840.))<2250.;
+ if(morro||bixby||(cameraPosition.x>230000.&&cameraPosition.x<258000.&&abs(cameraPosition.z+14600.)<9000.)){
     vec2 t=abs(ij);
-    vec2 localStep=sign(ij)*(t*9.375+pow(max(t-vec2(79.),vec2(0.)),vec2(2.))*.604);
-    vec2 anchor=vec2(231500.,-21000.);
-    vec2 focus=anchor+floor((cameraPosition.xz-anchor)/9.375+.5)*9.375;
+    float cellStep=morro?4.6875:9.375;
+    vec2 localStep=sign(ij)*(t*cellStep+pow(max(t-vec2(79.),vec2(0.)),vec2(2.))*.604);
+    vec2 anchor=morro?vec2(131650.,249150.):bixby?vec2(39600.,136400.):vec2(231500.,-21000.);
+    vec2 focus=anchor+floor((cameraPosition.xz-anchor)/cellStep+.5)*cellStep;
     p=mix(focus+localStep,p,smoothstep(vec2(90.),vec2(154.),t));
     off=p-cameraPosition.xz;
  }
@@ -382,6 +383,7 @@ export function world(scene, renderer) {
  #include <logdepthbuf_pars_fragment>
  varying vec3 v;
  varying float el;
+ #define PACIFIC
  ${terrainSurface}`,
     }),
   );
@@ -398,6 +400,27 @@ export function world(scene, renderer) {
         Math.cos(f.bank),
       );
     } else uniforms.airframe.value.w = 0;
+    const eye = camera.position;
+    let nearest,
+      range = 10000;
+    for (const r of destinations) {
+      if (r.code === "KSFO") continue;
+      const dist = Math.hypot(eye.x - r.x, eye.z - r.z);
+      if (dist < range) {
+        nearest = r;
+        range = dist;
+      }
+    }
+    if (nearest) {
+      const r = nearest;
+      uniforms.activeStrip.value.set(r.x, r.z, r.dx, r.dz);
+      uniforms.activeWidth.value.set(
+        r.len,
+        r.width * 0.5,
+        ["KFAT", "KMER", "KMOD", "KSMX", "KSCK"].includes(r.code) ? 0.35 : 0.05,
+        0,
+      );
+    } else uniforms.activeWidth.value.x = 0;
     forest(camera);
     updateRegion(camera);
     updateAirfields(camera);

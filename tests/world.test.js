@@ -224,3 +224,20 @@ test("Yosemite cliff relief and valley river agree with southern mask", () => {
   );
   assert.ok(strip.includes(true) && strip.includes(false));
 });
+test("Pacific coast resolves ocean, Morro Rock and both airport thresholds", () => {
+  for (const [x, z] of [
+    [41400, 138735],
+    [130500, 249900],
+    [82000, 216000],
+  ]) {
+    assert.equal(env.water(x, z), true, JSON.stringify([x, z]));
+    assert.equal(height(x, z), 0);
+  }
+  assert.ok(height(133030, 249840) > 98);
+  assert.ok(!env.water(133030, 249840));
+  for (const code of ["KSBP", "KSMX"]) {
+    const runway = destinations.find((r) => r.code === code);
+    assert.equal(height(...runway.at(runway.len / 2)), runway.y);
+    assert.ok(height(...runway.at(-8000)) < runway.y + 435);
+  }
+});

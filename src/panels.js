@@ -72,6 +72,12 @@ export function isDial(id) {
   return dialList.some((d) => d[0] === id) || id === "throttle";
 }
 export function caption(f, id) {
+  if (id === "tabletMap") return "打开区域航图";
+  if (id.startsWith("tablet"))
+    return (
+      "切换至" +
+      ["起降性能", "机坪滑行图", "航线计划", "系统状态"][+id.slice(-1)]
+    );
   const [title, unit] = tipNames[id];
   if (id === "tiller") return "前轮手柄 · 左右拖动转向";
   if (id === "brake") return "按住刹车，松开释放";

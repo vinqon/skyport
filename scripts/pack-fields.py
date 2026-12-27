@@ -17,6 +17,8 @@ for code, x, z, w in fields():
         "KRNO",
         "KMER",
         "KFAT",
+        "KSBP",
+        "KSMX",
     ]:
         _, L, left, top, cols, rows, *_ = json.loads(
             Path(f"cache/near-{code}.json").read_text()

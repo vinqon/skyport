@@ -6,6 +6,10 @@ import bay from "../data/city-aerial-bay.jpg";
 
 const u = (x, z, y, h, label) => ({ x, z, y, h, label });
 export const points = {
+  bigsur: u(39750, 136460, 772, 2.69, "大苏尔海岸"),
+  bixby: u(41150, 138120, 377, 2.52, "比克斯比桥"),
+  morro: u(131800, 251650, 478, 0.55, "莫罗湾"),
+  pismo: u(149500, 279500, 483, 0.94, "皮斯莫海滩"),
   yosemite: u(236500, -10700, 2700, 1.225, "优胜美地谷"),
   halfdome: u(246350, -13190, 3040, 1.29, "半圆顶"),
   fresno: u(224400, 98800, 522, 0.6, "弗雷斯诺市区"),
@@ -32,7 +36,7 @@ export const points = {
 let background = null;
 const layers = [];
 for (const [url, x, z, l, depth = l] of [
-  [reliefImg, -310500, -310500, 810000, 510000],
+  [reliefImg, -502000, -317800, 1224000, 729600],
   [bay, -28000, -42000, 88000],
 ]) {
   const img = new Image();
