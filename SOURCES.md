@@ -37,3 +37,21 @@
 - 县界与水域来自美国人口普查局的 [2025 TIGER/Line 县界](https://www2.census.gov/geo/tiger/TIGER2025/COUNTY/) 和 [区域水面](https://www2.census.gov/geo/tiger/TIGER2025/AREAWATER/)。涉及的县编号见 scripts/hydrology.py。
 - 蒙特雷、圣罗莎、纳帕和莫德斯托的机场，以及蒙特雷的栈桥数据来自 [OpenStreetMap 地图接口](https://api.openstreetmap.org/api/0.6/capabilities)。其他机场依照 CITY.md 中的地区切片。© OpenStreetMap 贡献者。由这些数据简化得到的 data/field-plans.json 和 data/marina.json 沿用 [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/)。
 - 扩充街区还使用了 [Microsoft Global ML Building Footprints](https://github.com/microsoft/GlobalMLBuildingFootprints) 的建筑轮廓，原始数据与其许可均独立保存。影像、建筑、投影、机场的范围和重建说明见 [CITY.md](CITY.md)。
+
+## 实拍参照和手工建模
+
+这一版在 Google 地图的地点相册里查看了公开实拍。照片用于辨认建筑细节、材质和环境关系。下列链接打开地点搜索页，照片会随时间与所在地区变化。没有把照片、街景、Google 地图瓦片或三维模型放进游戏。坐标和轮廓取自本地开放地图数据。下表中的外观由程序独立建模，未逐一量测。
+
+| 地点相册入口 | 参照的细节 | 仍有近似 |
+|---|---|---|
+| [旧金山渡轮大厦](https://www.google.com/maps/search/San+Francisco+Ferry+Building) | 底层拱廊、上层拱窗、钟盘和分层塔尖 | 拱跨、广场铺装和钟面时间 |
+| [彩绘女士](https://www.google.com/maps/search/Painted+Ladies+San+Francisco) | 沿坡排列的木屋、凸窗、山墙与门阶 | 油漆色调和木饰 |
+| [艺术宫](https://www.google.com/maps/search/Palace+of+Fine+Arts+San+Francisco) | 穹顶、红褐色柱身、弧形柱廊及倒影 | 浮雕、步道与岸边植被 |
+| [旧金山国际机场](https://www.google.com/maps/search/San+Francisco+International+Airport+International+Terminal) | 车道一侧的玻璃外墙、顶棚、桁架和高架桥 | 道路走向、支柱、招牌和车流 |
+| [太浩湖翡翠湾](https://www.google.com/maps/search/Emerald+Bay+State+Park+Lake+Tahoe) | 岛上岩石、松林、石墙遗迹与湖岸的层次 | 树木、岩壁、茶室和水色 |
+
+外形另核对了[旧金山机场国际航站楼说明](https://www.flysfo.com/sites/default/files/2022-07/International_Terminal_Fact_Sheet.pdf#page=2)、[航站楼照片](https://www.flysfo.com/sites/default/files/14B_Update_Informational_Presentation_1272022.pdf#page=8)、[艺术宫场地介绍](https://sfrecpark.org/facilities/facility/details/Palace-of-Fine-Arts-423)和[渡轮大厦场地资料](https://www.ferrybuildingmarketplace.com/wp-content/uploads/FerryBuilding-PrivateEvents-Faq.pdf)。机身尺度也可对照[空客 A350 机场规划手册](https://www.aircraft.airbus.com/sites/g/files/jlcbta126/files/2023-02/Airbus-Commercial-Aircraft-AC-A350-900-1000.pdf)。
+
+## 山区和精细街区
+
+马瑟、南太浩湖、特拉基和里诺机场继续用 OurAirports 的[跑道字段](https://ourairports.com/help/data-dictionary.html)、开放街图的机场平面及美国国家地图影像。场区按近似标高整平。路线为游戏设计，不能用于导航。太浩湖和周边跨州水域来自上述美国人口普查局水域数据，湖面按固定高度处理。详见[山地影像与地形](SIERRA.md)、[五个街区的房屋轮廓与估算高度](BLOCKS.md)和[本地游戏截图](previews/landmarks.html)。

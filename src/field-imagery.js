@@ -10,7 +10,25 @@ import KSCK from "../data/field-KSCK.jpg";
 import KNUQ from "../data/field-KNUQ.jpg";
 import KOAK from "../data/field-KOAK.jpg";
 import KSJC from "../data/field-KSJC.jpg";
-const tiles = { KSMF, KSTS, KAPC, KMOD, KMRY, KSCK, KNUQ, KOAK, KSJC };
+import KTVL from "../data/field-KTVL.bin";
+import KTRK from "../data/field-KTRK.bin";
+import KMHR from "../data/field-KMHR.bin";
+import KRNO from "../data/field-KRNO.bin";
+const tiles = {
+  KTVL,
+  KTRK,
+  KMHR,
+  KRNO,
+  KSMF,
+  KSTS,
+  KAPC,
+  KMOD,
+  KMRY,
+  KSCK,
+  KNUQ,
+  KOAK,
+  KSJC,
+};
 
 // Only decode when approaching a new field. Do not install stale texture data
 // if the pilot moves straight to another airport via a practice shortcut.

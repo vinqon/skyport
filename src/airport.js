@@ -1,3 +1,4 @@
+import { internationalHall } from "./bay-icons.js";
 import { otherAirports } from "./terminals.js";
 import { roads, parking, tracks, parkingLanes } from "./airportAccess.js";
 import { airportSurfaces } from "./airportSurfaces.js";
@@ -917,7 +918,7 @@ function terminals(root, surfaces) {
     if (z > -638 && z < -605 && x > -450 && x < -394 && w < 18) continue;
     const term = type == "terminal";
     slab(blocks, term ? 0xa8b2b6 : 0xb2b6b2, p, y - 4, h + 4);
-    if (term || (z < -800 && w * d > 3800))
+    if ((term && h !== 40) || (z < -800 && w * d > 3800))
       roofPlant(detailGroup(x, z), p, h, y);
     const northService =
       z < -471 &&
@@ -1218,6 +1219,7 @@ export function airport(scene) {
   taxiways(root, surfaces);
   apron(root, surfaces);
   terminals(root, surfaces);
+  internationalHall(root);
   strips.forEach((r, i) => {
     if (i % 2 === 0)
       runway(

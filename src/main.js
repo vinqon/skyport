@@ -1,3 +1,5 @@
+import { createVisits } from "./visits.js";
+let visits;
 import { points, chartMarkup, openChart } from "./chart.js";
 import { fieldNames, legTitle } from "./routes.js";
 let chartState;
@@ -445,6 +447,11 @@ function fly(dt) {
     );
 }
 function action(code) {
+  if (visits?.key(code)) return;
+  if (code === "KeyO" && !panel) {
+    visits.select(0);
+    return;
+  }
   if (code === "Escape" && focus && !panel) {
     station(0);
     return;
@@ -996,6 +1003,7 @@ function show(name) {
         ["E", "在梯口登机，也可以走上舷梯"],
         ["R / N", "展开滑行图 / 开关绿色路线"],
         ["I", "切换地面推力限速"],
+        ["O", "暂停飞行并近看地标"],
         ["T", "对正 28R 后飞往所选机场"],
         ["B", "停机刹车开关"],
         ["空格 / X", "刹车 / 反推"],
@@ -1085,6 +1093,11 @@ $("content").onclick = (e) => {
   if (a.startsWith("dest")) return chooseAirport(+a.slice(4));
   if (["closer", "further", "fit", "allFields"].includes(a))
     return chartState.command(a);
+  if (a === "nearview") {
+    show("");
+    visits.select(0);
+    return;
+  }
   if (a === "help") {
     show("help");
     return;
@@ -1099,7 +1112,7 @@ $("view").onclick = () => action("KeyC");
 game.addEventListener(
   "wheel",
   (e) => {
-    if (!flight || panel) return;
+    if (!flight || panel || visits.active) return;
     e.preventDefault();
     const id = hitControl(e);
     if (id && isDial(id)) {
@@ -1125,7 +1138,7 @@ $("map").onclick = () => show("map");
 $("close").onclick = () => show("");
 addEventListener("blur", () => {
   key.clear();
-  if (!panel && flight) show("pause");
+  if (!panel && flight && !visits.active) show("pause");
 });
 addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -1210,6 +1223,7 @@ function releasePointer() {
 }
 game.oncontextmenu = (e) => e.preventDefault();
 game.onpointerdown = (e) => {
+  if (visits.active) return;
   if (panel) return;
   const id = hitControl(e);
   game.setPointerCapture(e.pointerId);
@@ -1231,6 +1245,7 @@ game.onpointerdown = (e) => {
 };
 game.onpointerup = game.onpointercancel = releasePointer;
 game.onpointermove = (e) => {
+  if (visits.active) return;
   if (heldControl && flight) {
     const { id, x, y, step } = heldControl;
     if (id === "tiller") {
@@ -1286,7 +1301,7 @@ function frame(now) {
         : 0,
       power = (flight?.power || 0) * engines,
       t = audio.currentTime,
-      active = audioOn && !panel;
+      active = audioOn && !panel && !visits.active;
     volume.gain.setTargetAtTime(
       active && flight ? 0.025 * engines + power * 0.038 : 0,
       t,
@@ -1301,7 +1316,11 @@ function frame(now) {
     );
     wind.frequency.setTargetAtTime(490 + power * 850, t, 0.18);
   }
-  if (!panel) {
+  if (visits.active) {
+    visits.pose();
+    updateSky(camera, elapsed);
+    render.render(scene, camera);
+  } else if (!panel) {
     elapsed += dt;
     if (flight) fly(dt);
     else {
@@ -1378,6 +1397,21 @@ function init() {
   showArrows = groundGuide(scene);
   resize();
   addEventListener("resize", resize);
+  visits = createVisits(
+    camera,
+    sun,
+    render,
+    () => {
+      key.clear();
+      releasePointer();
+    },
+    () => {
+      last = performance.now();
+      key.clear();
+      render.shadowMap.needsUpdate = true;
+    },
+  );
+  $("visit").onclick = () => visits.select(0);
   position(0, true);
   frame(performance.now());
   $("splash").hidden = true;

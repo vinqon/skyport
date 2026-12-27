@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Skyport · 北加州实机图集</title>
+<title>Skyport · 湾区与山地实机图集</title>
 <style>
 *{box-sizing:border-box}
 body{background:#0a121b;color:#f2f5f7;font:14px -apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif;margin:0}
@@ -22,7 +22,7 @@ span,small{font:12px Menlo,monospace;color:#91adbf;margin-right:11px}aside{margi
 p{line-height:1.75;margin:0;color:#a7bdcd;flex:1}small{white-space:nowrap;margin:0}
 @media(max-width:780px){section{display:flex;flex-direction:column;gap:9px}nav{flex-direction:row;max-height:none}nav button{width:auto;white-space:nowrap}aside{flex-wrap:wrap}p{flex-basis:100%}h1{font-size:15px}header b{font-size:12px;letter-spacing:1.4px}figcaption{font-size:12px;bottom:5px;left:6px}}
 </style></head>
-<body><main><header><b>SKYPORT</b><h1>北加州实机图集</h1><a href="../Skyport.html">开始飞行 ↗</a></header>
+<body><main><header><b>SKYPORT</b><h1>湾区与山地实机图集</h1><a href="../Skyport.html">开始飞行 ↗</a></header>
 <section><div><figure><img id="photo" alt=""><figcaption id="title"></figcaption></figure><aside>
 <p id="caption"></p><button id="back" aria-label="上一张">‹</button><small></small><button id="next" aria-label="下一张">›</button>
 </aside></div><nav aria-label="查看地点"></nav></section>
@@ -31,7 +31,7 @@ p{line-height:1.75;margin:0;color:#a7bdcd;flex:1}small{white-space:nowrap;margin
 const list=[
 ['port','奥克兰港','沿水道看港口的吊机、集装箱和货轮。按 M 选「奥克兰港」可在游戏中飞过这里。'],
 ['flightdeck','787-9 进近','风挡前的绿色抬头显示会随飞行状态更新。Y 可以收起显示板。'],
-['map','北加州航图','十座机场。可选择目的地、缩放航图，或在地图上任意位置放下观景点。'],
+['map','北加州航图','十四座机场。可选择目的地、缩放航图，或在地图上任意位置放下观景点。'],
 ['apron','旧金山停机坪','按 1 至 5 可到五个机位前。登机后需要自己松开停机刹车并驶向跑道。'],
 ['cockpit','A320neo 驾驶舱','驾驶舱主面板。按 9 看仪表，0 查看顶板，减号查看油门台。'],
 ['lineup','28R 跑道','沿 C、C2 滑行道出发，进入跑道对正后按 T 可飞往所选机场。'],
@@ -46,6 +46,11 @@ const list=[
 ['touchdown','降落停稳','自动飞行已完成接地和刹停，显示接地时的垂直速度。'],
 ['bay','旧金山金融区','金融区高楼、屋顶公园和跨湾大桥。'],
 ['bridge','金门海峡','近处是普雷西迪奥公园，桥的另一端是马林县。'],
+['ridge','唐纳山口','横跨内华达山脉，山地高程和航空影像来自不同的公开数据。'],
+['tahoe','翡翠湾','太浩湖西南侧，湖面按海拔 1,897 米处理。'],
+['reno','里诺','内华达州里诺市区和周边山地。'],
+['lake-approach','南太浩湖进近','从旧金山滑出起飞，接近南太浩湖机场的 18 号跑道。'],
+['reno-landed','里诺停稳','从旧金山飞往里诺，在 35L 跑道落地刹停。'],
 ['sj','圣何塞','南湾的市区、丘陵和街道。']]
 const nav=document.querySelector('nav'),img=document.querySelector('#photo')
 let current=0

@@ -1,3 +1,4 @@
+import { mountainMapShader } from "./sierra-imagery.js";
 import * as T from "three";
 import { cityShadow, shadowSheet } from "./city-light.js";
 import roadDetail from "../data/city-roads.png";
@@ -67,14 +68,14 @@ vec3 photo(vec3 previous, sampler2D layer, vec2 uv){
  float valid=smoothstep(.025,.085,lum)*(1.-smoothstep(.96,1.,lum));
  return mix(previous,pixel,coverage*valid);
 }
+${mountainMapShader}
 vec3 terrain(vec2 p, vec3 normal){
  float n=cloud(p*.0025);
  vec3 c=mix(vec3(.17,.28,.16),vec3(.67,.58,.33),smoothstep(.21,.84,n));
  float light=max(0.,dot(normal,sun));
  c*=.58+.64*light;
  c=photo(c,westPhoto,(p+vec2(95000.,148000.))/286000.);
- c=photo(c,bay,(p+vec2(28000.,42000.))/88000.);
- c=photo(c,peninsula,(p+vec2(15000.,24000.))/18000.);
+ c=mountainImage(c,p);
  c=photo(c,valley,(p-vec2(22000.,16000.))/35500.);
  vec2 mapPos=p;
  if(detailZoom>0.){
@@ -103,6 +104,18 @@ vec3 terrain(vec2 p, vec3 normal){
  c=mix(vec3(dot(c,vec3(.24,.56,.2))),c,1.20);
  c=c*(.76+.37*light);
  c+=.08*(noise2(p*.22)-.5);
+ if(p.x>116000.&&p.y< -97000.){
+  float alpine=smoothstep(1000.,1920.,el);
+  float spurs=cloud(p*.014);
+  float rock=clamp((1.-normal.y)*2.9+spurs*.45-.24,0.,1.);
+  float grain=noise2(p*.17)-.5;
+  vec3 granite=vec3(.48,.465,.424)+grain*.215+.25*(spurs-.5);
+  c=mix(c,granite*(.62+.63*light),alpine*rock*.47);
+  float grove=smoothstep(.015,.082,c.g-c.r);
+  c*=1.+grove*.54*grain+.26*(noise2(p*.04)-.5);
+  float snow=smoothstep(2750.,3150.,el-230.*normal.z+510.*(spurs-.5));
+  c=mix(c,vec3(.823,.872,.922)*(.79+.28*light),snow*(1.-.57*rock)*.79);
+ }
  float visible=visibility(v);
  c*=mix(vec3(.5,.57,.65),vec3(1.),visible);
  c=(c-.38)*1.08+.38;
@@ -155,6 +168,21 @@ vec3 water(vec2 p,vec3 ray,float dist){
  sea=mix(sea,vec3(.18,.49,.451),shore*.37);
  if(p.x>30000.&&p.y<0.)sea=mix(sea,vec3(.139,.312,.272)+wave*.024,.51);
 
+ if(el>1150.&&p.x>158000.&&p.y< -127000.){
+   float line=1.-landAt(p,el);
+   float bank=0.;
+   for(int i=0;i<4;i++){
+    vec2 v0=vec2(cos(1.5707963*float(i)),sin(1.5707963*float(i)));
+    bank+=.16*landAt(p+v0*(35.+wave*14.),el);
+    bank+=.072*landAt(p+v0*(108.+tide*53.),el);
+   }
+   vec3 deep=mix(vec3(.012,.091,.219),vec3(.046,.232,.355),.13+.29*tide+.087*wave);
+   sea=mix(deep,vec3(.086,.424,.461),bank*.87*line);
+   fresnel*=.60;
+   float shadow=landAt(p+vec2(28.,21.)+slope*82.,el)*.44+landAt(p+vec2(101.,73.)+slope*139.,el)*.22;
+   sea*=1.-shadow;
+   shore=0.;
+ }
  vec3 skyLight=mix(horizon(reflection),vec3(.17,.44,.67),smoothstep(0.,.54,reflection.y));
  sea=mix(sea,skyLight,.12+fresnel*.58);
  sea+=vec3(1.,.88,.65)*glint*.98;
@@ -175,6 +203,7 @@ void main(){
  vec3 normal=normalize(cross(dFdx(v),dFdy(v)));
  if(normal.y<0.)normal=-normal;
  float land=landAt(p,el);
+ if(distance(p,vec2(200707.,-148067.))<112.)land=0.;
  vec3 c;
  if(land>.91)c=terrain(p,normal);
  else if(land<.09)c=water(p,d,dist);

@@ -2,6 +2,54 @@
 // Route points are in km relative to the SFO origin. Terminal segments are
 // generated in runway axes to keep each simulated glide path lined up.
 const paths = {
+  KMHR: {
+    via: [
+      [-9, -20],
+      [-3, -36],
+      [31, -64],
+      [66, -84],
+    ],
+    side: 0,
+    h: 2350,
+  },
+  KTVL: {
+    via: [
+      [-9, -20],
+      [-4, -32],
+      [25, -52],
+      [77, -102],
+      [155, -152],
+      [195, -166],
+    ],
+    side: 0,
+    h: 4300,
+  },
+  KTRK: {
+    via: [
+      [-9, -20],
+      [-4, -32],
+      [25, -52],
+      [76, -104],
+      [134, -166],
+      [161, -194],
+    ],
+    side: 0,
+    h: 4200,
+  },
+  KRNO: {
+    via: [
+      [-9, -20],
+      [-4, -32],
+      [25, -52],
+      [76, -104],
+      [149, -159],
+      [193, -164],
+      [226, -173],
+    ],
+    side: 0,
+    h: 4580,
+  },
+
   KOAK: {
     via: [
       [-8, -17],
@@ -103,6 +151,10 @@ const paths = {
   },
 };
 export const fieldNames = {
+  KMHR: "马瑟",
+  KTVL: "南太浩湖",
+  KTRK: "特拉基",
+  KRNO: "里诺",
   KSFO: "旧金山",
   KOAK: "奥克兰",
   KSJC: "圣何塞",

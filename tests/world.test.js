@@ -194,3 +194,13 @@ test("Monterey, East Bay and Delta distinguish farmland and open water", () => {
     assert.ok(height(x, z) > 0);
   }
 });
+test("Tahoe shoreline and water collision height", () => {
+  assert.equal(env.water(209600, -163000), true);
+  assert.equal(height(209600, -163000), 1897);
+  for (const code of ["KMHR", "KTVL", "KTRK", "KRNO"]) {
+    const runway = destinations.find((r) => r.code === code);
+    const [x, z] = runway.at(400);
+    assert.equal(env.water(x, z), false, code);
+    assert.ok(Math.abs(height(x, z) - runway.y) < 2, code);
+  }
+});

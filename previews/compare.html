@@ -27,10 +27,13 @@ span{background:#07131cda;padding:5px 12px;border-radius:5px;font-size:12px;lett
 <img id="current" alt="本轮新版画面"><img id="old" alt="上一版画面">
 <div class="legend"><span>上一版</span><span>当前版</span></div><div id="bar"></div>
 <input type="range" value="38" aria-label="左右拖动对比画面"></figure>
-<p id="notes"></p><p>拖动白线，或按左右方向键查看差异。两侧都来自本地游戏实际运行截图，飞行中的机位和取景有少许差别。</p></main>
+<p id="notes"></p><p>拖动白线，或按左右方向键查看差异。前三组用相同的相机和灯光对比街区模型。其余来自两版游戏，飞行中的取景有少许差别。</p></main>
 <script>
 const scenes=[
- ['bay','旧金山市区','加入航空影像，沿街区补上路缘、过街线和建筑投影。'],
+ ['block-row','彩绘女士','同一视角下对比简化楼块和逐栋搭建的木屋、坡道与街树。'],
+ ['block-financial','金融区','比较真实建筑轮廓、屋顶设备和街道边界。'],
+ ['block-oakland','奥克兰','查看街区内建筑高度、外轮廓和屋顶的变化。'],
+ ['bay','旧金山市区','比较街区轮廓、屋顶和地面投影。'],
  ['bridge','金门大桥','检查桥下倒影、海岸植被、远山与地表影像。'],
  ['apron','北停机坪','对比发动机、驾驶舱风挡、登机口、机坪接缝和地面磨损。'],
  ['cockpit','驾驶舱','仪表、旋钮、开关与手柄可以直接操作。截图中的底部按钮可在游戏里切换面板。'],

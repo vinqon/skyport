@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Skyport · 实景参照手册</title>
+  <style>
+    :root {
+      font:
+        15px system-ui,
+        "PingFang SC",
+        sans-serif;
+      color-scheme: dark;
+      color: #f4f6f5;
+      background: #0c161c;
+      --gold: #ffcb80;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0 auto;
+      width: min(1160px, 95vw);
+      padding: 22px 0;
+    }
+    header,
+    nav,
+    footer,
+    aside {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    header {
+      margin-bottom: 17px;
+    }
+    b {
+      font: 800 15px Arial;
+      letter-spacing: 4px;
+      color: var(--gold);
+    }
+    h1 {
+      font-size: 19px;
+      margin: 0 auto 0 10px;
+    }
+    a {
+      color: var(--gold);
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    button {
+      cursor: pointer;
+      color: #c0d3df;
+      background: #1b2b35;
+      border: 1px solid #314553;
+      font: inherit;
+      padding: 8px 13px;
+      border-radius: 7px;
+    }
+    button:hover {
+      background: #293e4c;
+    }
+    button[aria-pressed="true"] {
+      background: var(--gold);
+      color: #152533;
+      border-color: var(--gold);
+    }
+    figure {
+      position: relative;
+      margin: 13px 0 14px;
+    }
+    img {
+      width: 100%;
+      aspect-ratio: 1380/840;
+      max-height: 68vh;
+      object-fit: contain;
+      display: block;
+      background: #101e26;
+      border-radius: 10px;
+    }
+    figcaption {
+      position: absolute;
+      bottom: 10px;
+      left: 12px;
+      font-size: 13px;
+      background: #06131ed9;
+      padding: 6px 12px;
+      border-radius: 5px;
+    }
+    aside {
+      justify-content: space-between;
+    }
+    h2,
+    p {
+      margin: 0;
+    }
+    h2 {
+      font-size: 20px;
+    }
+    p,
+    footer {
+      line-height: 1.75;
+      color: #b2c8d4;
+    }
+    p {
+      margin-top: 5px;
+    }
+    footer {
+      font-size: 13px;
+      border-top: 1px solid #29404a;
+      margin-top: 15px;
+      padding-top: 10px;
+    }
+    nav button:last-child {
+      margin-left: auto;
+    }
+    footer a {
+      margin-left: auto;
+    }
+    @media (max-width: 690px) {
+      :root {
+        font-size: 13px;
+      }
+      header {
+        gap: 4px;
+      }
+      h1 {
+        font-size: 16px;
+      }
+      button {
+        padding: 7px 9px;
+      }
+      img {
+        max-height: unset;
+      }
+      b {
+        font-size: 12px;
+        letter-spacing: 2px;
+      }
+      figcaption {
+        font-size: 10px;
+        bottom: 4px;
+        left: 5px;
+      }
+    }
+  </style>
+  <header>
+    <b>SKYPORT</b>
+    <h1>实景参照手册</h1>
+    <a href="../Skyport.html">打开游戏 ↗</a>
+  </header>
+  <nav aria-label="地标和视角"></nav>
+  <figure>
+    <img alt="" />
+    <figcaption>游戏实机截图</figcaption>
+  </figure>
+  <aside>
+    <h2></h2>
+    <a id="ref" target="_blank" rel="noopener noreferrer"
+      >在 Google 地图查看实拍 ↗</a
+    >
+  </aside>
+  <p></p>
+  <footer>
+    游戏里按 O
+    打开地标近看，拖动环视，滚轮缩放。实拍链接会联网打开地点页，点「照片」查看。<a
+      href="regional.html"
+      >查看航线和驾驶舱图集</a
+    >
+  </footer>
+  <script>
+    const rows = [
+      [
+        "ferry",
+        "渡轮大厦",
+        "San Francisco Ferry Building",
+        "从广场看双层拱廊和钟楼，切换角度可见屋面和大桥。钟面时间、广场铺装及树木排列为模拟细节。",
+      ],
+      [
+        "ladies",
+        "彩绘女士",
+        "Painted Ladies San Francisco",
+        "沿斯坦纳街斜坡排列的七栋住宅。对照尖顶、凸窗、门阶和檐下木饰，外墙配色为近似值。",
+      ],
+      [
+        "palace",
+        "艺术宫",
+        "Palace of Fine Arts San Francisco",
+        "湖岸视角能看到成对的红褐色柱身、穹顶和弧形长廊。雕塑、步道和湖岸仍有简化。",
+      ],
+      [
+        "terminal-sfo",
+        "旧金山国际航站楼",
+        "San Francisco International Airport International Terminal",
+        "从车道一侧看起伏的屋顶、桁架和玻璃幕墙。车道、招牌位置与车流为近似布置。",
+      ],
+      [
+        "island",
+        "翡翠湾",
+        "Emerald Bay State Park Lake Tahoe",
+        "从水面上方看范内特岛的松树、岩壁和石墙遗迹。位置依据地图，树木和岩面根据环境特征生成。",
+      ],
+    ];
+    const $ = (s) => document.querySelector(s),
+      nav = $("nav");
+    let current = 0,
+      side = false;
+    function show(i) {
+      current = (i + rows.length) % rows.length;
+      const [id, name, place, note] = rows[current];
+      $("img").src = id + (side ? "-angle" : "") + ".jpg";
+      $("img").alt = name + "游戏画面";
+      $("figcaption").textContent =
+        "游戏实机截图　/　" + (side ? "斜上方" : "初始视角");
+      $("h2").textContent = name;
+      $("p").textContent = note;
+      $("#ref").href =
+        "https://www.google.com/maps/search/" + encodeURIComponent(place);
+      rows.forEach((_, j) =>
+        nav.children[j].setAttribute("aria-pressed", String(j === current)),
+      );
+      nav.lastElementChild.textContent = side ? "恢复视角" : "切换角度";
+    }
+    for (const [i, item] of rows.entries()) {
+      const b = document.createElement("button");
+      b.textContent = item[1];
+      b.onclick = () => show(i);
+      nav.append(b);
+    }
+    const angle = document.createElement("button");
+    angle.onclick = () => {
+      side = !side;
+      show(current);
+    };
+    nav.append(angle);
+    document.onkeydown = (e) => {
+      if (e.key === "ArrowRight") show(current + 1);
+      if (e.key === "ArrowLeft") show(current - 1);
+    };
+    show(0);
+  </script>
+</html>

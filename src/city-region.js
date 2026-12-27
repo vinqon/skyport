@@ -1,7 +1,10 @@
+import { mountainLocations, sierraBackground } from "./sierra-imagery.js";
 import { tiled, readTiles } from "./city-tile-cache.js";
 import * as T from "three";
 import { unzlibSync } from "fflate";
 import patches from "../data/city-west-heights.json";
+import mountainAtlas from "../data/sierra-relief.bin";
+import mountainGrids from "../data/sierra-grids.json";
 import atlas from "../data/city-west-heights.bin";
 import cali from "../data/city-cali.jpg";
 import smf from "../data/city-smf.jpg";
@@ -9,20 +12,60 @@ import sts from "../data/city-santarosa.jpg";
 
 // 320 x 320 km regional grid + local detail patches. The first patch
 // supplements the old 200 km square. The remaining patches supersede it.
-const samples = new Int16Array(
-  unzlibSync(Uint8Array.from(atob(atlas), (c) => c.charCodeAt(0))).buffer,
-);
 const side = 2052;
+const rows = 4096;
+function parseElevations(url) {
+  return new Int16Array(
+    unzlibSync(Uint8Array.from(atob(url), (ch) => ch.charCodeAt(0))).buffer,
+  );
+}
+// Keep four vertex sampler units. The Sierra height tiles occupy rows
+// 2052..4095 in the same atlas as the Central Valley and coastal terrain.
+function unpack() {
+  const field = new Int16Array(side * rows);
+  field.set(parseElevations(atlas));
+  const mountain = parseElevations(mountainAtlas);
+  for (let j = 0; j < mountain.length; j += side) {
+    let h = 0;
+    for (let i = 0; i < side; i++) {
+      h += mountain[i + j];
+      field[side * side + i + j] = h * 2;
+    }
+  }
+  return field;
+}
+const samples = unpack();
 const regions = patches.map(([name, x, z, step, n, i, j]) => ({
   name,
   x,
   z,
   step,
-  r: step * (n - 1) * 0.5,
-  a: i + (n - 1) / 2,
-  b: j + (n - 1) / 2,
+  rx: step * (n - 1) * 0.5,
+  rz: step * (n - 1) * 0.5,
+  a: i + (n - 1) * 0.5,
+  b: j + (n - 1) * 0.5,
   blend: n === 1025 ? 12000 : 1200,
 }));
+// Existing airfield-specific tiles override the broader crossing mesh.
+regions.splice(
+  1,
+  0,
+  ...mountainGrids.map(([name, west, north, step, n, m, i, j], id) => {
+    const rx = step * (n - 1) * 0.5,
+      rz = step * (m - 1) * 0.5;
+    return {
+      name,
+      x: west + rx,
+      z: north + rz,
+      step,
+      rx,
+      rz,
+      a: i + (n - 1) * 0.5,
+      b: side + j + (m - 1) * 0.5,
+      blend: id === 0 ? 10000 : 1500,
+    };
+  }),
+);
 function at(x, z) {
   const i = Math.floor(x),
     j = Math.floor(z),
@@ -41,7 +84,7 @@ export function regionHeight(x, z, y) {
     const p = regions[i],
       u = x - p.x,
       v = z - p.z;
-    const edge = p.r - Math.max(Math.abs(u), Math.abs(v));
+    const edge = Math.min(p.rx - Math.abs(u), p.rz - Math.abs(v));
     if (edge <= 0 || (!i && d <= 94000)) continue;
     const weight = Math.min(1, edge / p.blend, i ? 1 : (d - 94000) / 5000);
     y += (at(p.a + u / p.step, p.b + v / p.step) - y) * weight;
@@ -51,11 +94,11 @@ export function regionHeight(x, z, y) {
 const num = (v) => Number(v).toFixed(4);
 export const heightShader = regions
   .map(
-    ({ x, z, step, r, a, b, blend }, i) => `{
+    ({ x, z, step, rx, rz, a, b, blend }, i) => `{
  vec2 offset=p-vec2(${num(x)},${num(z)});
- float insideTile=${num(r)}-max(abs(offset.x),abs(offset.y));
+ float insideTile=min(${num(rx)}-abs(offset.x),${num(rz)}-abs(offset.y));
  if(insideTile>0.){
- vec2 uv=(vec2(${num(a + 0.5)},${num(b + 0.5)})+offset/${num(step)})/2052.;
+ vec2 uv=(vec2(${num(a + 0.5)},${num(b + 0.5)})+offset/${num(step)})/vec2(2052.,4096.);
  float blendWeight=min(1.,insideTile/${num(blend)})${i ? "" : "*clamp((r-94000.)/5000.,0.,1.)"};
  el=mix(el,texture2D(westHeights,uv).r,blendWeight);
  }
@@ -63,7 +106,7 @@ export const heightShader = regions
   )
   .join("\n");
 export function westTexture(heightMap) {
-  return heightMap(samples, side);
+  return heightMap(samples, side, rows);
 }
 
 // Only one local image is resident on the GPU, whichever tile is nearest.
@@ -73,6 +116,7 @@ const photos = [
   [sts, -50000, -109000, 26000],
 ];
 export function regionImages(uniforms) {
+  const mountainMap = sierraBackground(uniforms);
   const loader = new T.TextureLoader();
   const cache = [
     ...photos.map(([src, x, z, w]) => ({
@@ -83,6 +127,7 @@ export function regionImages(uniforms) {
       tex: loader.load(src),
     })),
     ...tiled.map((item) => ({ ...item })),
+    ...mountainLocations.map((item) => ({ ...item })),
   ];
   const broad = loader.load(cali);
   broad.anisotropy = 4;
@@ -92,6 +137,7 @@ export function regionImages(uniforms) {
   uniforms.detailZoom = { value: 0 };
   let current = null;
   return (camera) => {
+    mountainMap(camera);
     const { x, z } = camera.position;
     let best = 24000,
       next = null;
@@ -111,7 +157,7 @@ export function regionImages(uniforms) {
     if (!next || next === current) return;
     if (!next.tex && next.L && !next.loading) {
       const target = next;
-      target.loading = readTiles(target)
+      target.loading = readTiles(target, target.source)
         .then((tex) => {
           target.tex = tex;
         })

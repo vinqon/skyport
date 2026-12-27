@@ -1,4 +1,7 @@
-import { mappedWater, shoreShader } from "./hydrology.js";
+import { towns } from "./sierra-towns.js";
+import { emeraldBay } from "./sierra-island.js";
+import { trees } from "./sierra-trees.js";
+import { mappedWater, shoreShader, lakeHeight } from "./hydrology.js";
 import { addFieldPhotos } from "./field-imagery.js";
 import {
   regionHeight,
@@ -120,6 +123,20 @@ for (let j = 0; j < fineSize; j++) {
     if (field || r) hills[i + j * fineSize] = (r?.y || 3) * 2;
   }
 }
+// Grade the Ferry Building forecourt in the shared terrain grid. The
+// source grid otherwise rises through the paving near the northern planters.
+for (let j = 360; j <= 384; j++)
+  for (let i = 510; i <= 536; i++) {
+    const dx = i * 31.25 - 18000 + 1627,
+      dz = j * 31.25 - 31000 + 19484;
+    const a = -0.939,
+      along = dx * Math.cos(a) - dz * Math.sin(a),
+      front = dx * Math.sin(a) + dz * Math.cos(a);
+    if (Math.abs(along) < 136 && front > -4 && front < 148) {
+      const idx = i + j * fineSize;
+      hills[idx] = Math.min(hills[idx], 5);
+    }
+  }
 function sample(d, x, z, n = 1601) {
   x += (n - 1) / 2;
   z += (n - 1) / 2;
@@ -138,7 +155,7 @@ export function height(x, z) {
   const y = levelAirport(x, z, baseHeight(x, z)),
     water = mappedWater(x, z);
   if (water === undefined) return y;
-  return water ? (y < 5 ? 0 : y) : Math.max(0.6, y);
+  return water ? lakeHeight(x, z, y) : Math.max(0.6, y);
 }
 function baseHeight(x, z) {
   const r = Math.max(Math.abs(x), Math.abs(z));
@@ -165,7 +182,7 @@ function baseHeight(x, z) {
 }
 const pavement = new Set();
 function keyP(x, z) {
-  return Math.floor(x / 5) + 10000 * Math.floor(z / 5);
+  return Math.floor(x / 5) + 400000 * Math.floor(z / 5);
 }
 for (const path of [
   ...data.taxiway,
@@ -212,7 +229,7 @@ export const env = {
     return !pavement.has(keyP(x, z));
   },
   hit(f) {
-    if (f.y > 1600) return false;
+    if (f.y > 4100 || f.agl > 620) return false;
     const { a, x, z, y, h, bank } = f;
     const c = Math.cos(h),
       s = Math.sin(h);
@@ -244,11 +261,11 @@ export const env = {
     return false;
   },
 };
-function heightMap(raw, n = 1601) {
+function heightMap(raw, n = 1601, m = n) {
   const tex = new T.DataTexture(
     Uint16Array.from(raw, (v) => T.DataUtils.toHalfFloat(v * 0.5)),
     n,
-    n,
+    m,
     T.RedFormat,
     T.HalfFloatType,
   );
@@ -289,6 +306,9 @@ export function world(scene) {
     nearMap: { value: heightMap(local) },
     farMap: { value: heightMap(region) },
   };
+  towns(scene, height, obstacle);
+  emeraldBay(scene, height, obstacle);
+  const forest = trees(scene, uniforms);
   const updateRegion = regionImages(uniforms);
   const updateAirfields = addFieldPhotos(uniforms);
   reflections(scene);
@@ -331,7 +351,7 @@ export function world(scene) {
  el=mix(el,texture2D(fineMap,.5+fp/(31.25*1281.)).r,clamp((20000.-fd)/1000.,0.,1.));
  ${gradingShader}
  float land=landAt(p,el);
- if(land<.5&&el<5.)el=min(0.,el);
+ el=lakeLevel(p,el,land);
  if(land>=.5)el=max(.6,el);
  v=vec3(p.x,max(0.,el)-dot(off,off)/12742000.,p.y);
  gl_Position=projectionMatrix*viewMatrix*vec4(v,1.);
@@ -383,6 +403,7 @@ export function world(scene) {
         Math.cos(f.bank),
       );
     } else uniforms.airframe.value.w = 0;
+    forest(camera);
     updateRegion(camera);
     updateAirfields(camera);
     sky.position.copy(camera.position);

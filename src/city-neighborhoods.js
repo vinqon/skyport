@@ -1,3 +1,4 @@
+import { detailedZone, addBlocks } from "./city-blocks.js";
 import * as T from "three";
 import { unzlibSync } from "fflate";
 import { cityShadow, shadowSheet } from "./city-light.js";
@@ -141,6 +142,12 @@ export function insideField(x, z, margin) {
   return false;
 }
 export function neighborhoods(scene) {
+  addBlocks(
+    scene,
+    (x, z) =>
+      insideField(x, z, 40) ||
+      exclusions.some(([a, b, r]) => (x - a) ** 2 + (z - b) ** 2 < r * r),
+  );
   const random = rng(463),
     mat = facadeMaterial(),
     geo = new T.BoxGeometry(),
@@ -173,6 +180,7 @@ export function neighborhoods(scene) {
         angle = ((flags & 127) * Math.PI) / 180;
       if (
         !h ||
+        detailedZone(x, z) ||
         insideField(x, z, Math.max(w, d) * 0.5) ||
         (!south &&
           exclusions.some(([u, v, r]) => (x - u) ** 2 + (z - v) ** 2 < r * r))

@@ -15,6 +15,10 @@ fields = [
     ("KAPC", "纳帕", "01L", 7, 790, 200, ""),
     ("KMOD", "莫德斯托", "10L", 27, 500, 135, ""),
     ("KNUQ", "莫菲特", "32R", 5, 760, -170, "citydev-sj.osm.pbf"),
+    ("KMHR", "马瑟", "04R", 26, 790, -280, "citydev-Sacramento.osm.pbf"),
+    ("KTVL", "南太浩湖", "18", 1907, 326, -22, ""),
+    ("KTRK", "特拉基", "11", 1798, 536, -90, ""),
+    ("KRNO", "里诺", "35L", 1345, 814, 175, ""),
 ]
 
 
@@ -45,9 +49,7 @@ for code, name, end, y, w, off, src in fields:
     rr.sort(key=lambda r: r[2][0] != end)
     assert rr[0][2][0] == end
     airports.append(dict(code=code, name=name, y=y, runways=rr, w=w, offset=off))
-pathlib.Path("data/fields.json").write_text(
-    json.dumps(airports, ensure_ascii=False, indent=1) + "\n"
-)
+
 fields = fields + [
     ("KOAK", "奥克兰", "30", 3, 1100, 700, "citydev-Berkeley.osm.pbf"),
     ("KSJC", "圣何塞", "30R", 15, 700, 160, "citydev-sj.osm.pbf"),
@@ -55,6 +57,28 @@ fields = fields + [
 
 
 def get_xml(code):
+    if code == "KRNO":
+        # Two adjoining extracts stay below the map API's count limit.
+        import xml.etree.ElementTree as ET
+
+        path = pathlib.Path("cache/fields-KRNO.osm")
+        if not path.exists():
+            dest = ET.Element("osm", version="0.6")
+            nodes = {}
+            ways = {}
+            for lo, hi in [(39.477648, 39.499), (39.499, 39.519841)]:
+                url = f"https://api.openstreetmap.org/api/0.6/map?bbox=-119.785499,{lo},-119.750504,{hi}"
+                for elem in ET.fromstring(
+                    subprocess.check_output(["curl", "-fsSL", "--retry", "2", url])
+                ):
+                    if elem.tag == "node":
+                        nodes[elem.get("id")] = elem
+                    if elem.tag == "way":
+                        ways[elem.get("id")] = elem
+            dest.extend(nodes.values())
+            dest.extend(ways.values())
+            ET.ElementTree(dest).write(path, encoding="utf-8")
+        return path
     f = pathlib.Path(f"cache/fields-{code}.osm")
     if not f.exists():
         points = [
@@ -161,4 +185,8 @@ def plan(field):
 plans = {code: plan(f) for f in fields for code in [f[0]]}
 pathlib.Path("data/field-plans.json").write_text(
     json.dumps(plans, separators=(",", ":"))
+)
+
+pathlib.Path("data/fields.json").write_text(
+    json.dumps(airports, ensure_ascii=False, indent=1) + "\n"
 )

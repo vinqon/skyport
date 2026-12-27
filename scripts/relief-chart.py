@@ -28,11 +28,11 @@ def blend(A, B, dist, begin, end):
     return (1 - f) * A + f * B
 
 
-n = 1800
+nx_chart, nz_chart = 4050, 2550
 step = 200
-j, i = np.mgrid[:n, :n]
-x = (i - n / 2).astype("float32") * step + 48000
-z = (j - n / 2).astype("float32") * step - 5000
+j, i = np.mgrid[:nz_chart, :nx_chart]
+x = (i - nx_chart / 2).astype("float32") * step + 94500
+z = (j - nz_chart / 2).astype("float32") * step - 55500
 h = sample(load("terrain7", 1601), x, z, 1000)
 atlas = load("city-west-heights", 2052)
 regions = json.loads(Path("data/city-west-heights.json").read_text())
@@ -60,17 +60,34 @@ h = blend(
     19600,
     18600,
 )
-mask = np.unpackbits(np.fromfile("data/water-mask.bin", dtype=np.uint8)).reshape(
-    (4096, 4096)
+sierras = (
+    np.fromfile("data/sierra-relief.bin", dtype="<i2")
+    .reshape(2044, 2052)
+    .cumsum(axis=1, dtype=np.int32)
 )
-for X, Z, stepSize, U, V, W, H in json.loads(
-    Path("data/water-regions.json").read_text()
+for _, X, Z, spacing, nx, nz, left, top, _zoom in json.loads(
+    Path("data/sierra-grids.json").read_text()
 ):
-    col = ((x - X) // stepSize).astype("int32")
-    row = ((z - Z) // stepSize).astype("int32")
-    valid = (col >= 0) & (row >= 0) & (col < W) & (row < H)
-    wet = mask[V + row[valid], U + col[valid]] == 0
-    h[valid] = np.where(wet, -0.5, np.maximum(h[valid], 0.6))
+    px = (x - X) / spacing
+    pz = (z - Z) / spacing
+    delta = np.minimum(np.minimum(px, nx - 1 - px), np.minimum(pz, nz - 1 - pz))
+    ph = map_coordinates(
+        sierras[top : top + nz, left : left + nx], [pz, px], order=1, mode="nearest"
+    )
+    weight = np.clip(delta / 22, 0, 1)
+    h = h + (ph - h) * weight
+for stem in ("mountain", "water"):
+    mask = np.unpackbits(np.fromfile(f"data/{stem}-mask.bin", dtype=np.uint8)).reshape(
+        (4096, 4096)
+    )
+    for X, Z, stepSize, U, V, W, H in json.loads(
+        Path(f"data/{stem}-regions.json").read_text()
+    ):
+        col = ((x - X) // stepSize).astype("int32")
+        row = ((z - Z) // stepSize).astype("int32")
+        valid = (col >= 0) & (row >= 0) & (col < W) & (row < H)
+        wet = mask[V + row[valid], U + col[valid]] == 0
+        h[valid] = np.where(wet, -0.5, np.maximum(h[valid], 0.6))
 north, east = np.gradient(gaussian_filter(h, 1.1))
 shade = np.clip((north + east) / step, -0.56, 0.64)
 contour = np.where((np.mod(h, 200) < 15) & (h > 150), -6, 0)

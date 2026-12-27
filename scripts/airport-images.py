@@ -46,6 +46,20 @@ if __name__ == "__main__":
         list(
             pool.map(
                 fetch,
-                (a for a in airports() if a[0] not in ["KSMF", "KSTS", "KAPC", "KMOD"]),
+                (
+                    a
+                    for a in airports()
+                    if a[0]
+                    not in [
+                        "KSMF",
+                        "KSTS",
+                        "KAPC",
+                        "KMOD",
+                        "KTVL",
+                        "KTRK",
+                        "KMHR",
+                        "KRNO",
+                    ]
+                ),
             )
         )

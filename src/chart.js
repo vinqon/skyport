@@ -18,19 +18,22 @@ export const points = {
   ocean: u(44200, 110600, 398, -2.608, "蒙特雷湾"),
   marina: u(43240, 111990, 223, -2.318, "蒙特雷码头"),
   cruz: u(29920, 74590, 302, 0.855, "圣克鲁斯"),
+  tahoe: u(205700, -147520, 2385, -1.92, "翡翠湾"),
+  ridge: u(187100, -191800, 3160, 1.23, "唐纳山口"),
+  reno: u(226900, -207100, 2130, 0.061, "里诺市区"),
   napa: u(11000, -75500, 880, -0.29, "纳帕谷"),
   rosa: u(-35000, -93300, 471, 2.46, "圣罗莎"),
   modesto: u(123200, -230, 444, -0.754, "莫德斯托市区"),
 };
 let background = null;
 const layers = [];
-for (const [url, x, z, l] of [
-  [reliefImg, -132000, -185000, 360000],
+for (const [url, x, z, l, depth = l] of [
+  [reliefImg, -310500, -310500, 810000, 510000],
   [bay, -28000, -42000, 88000],
 ]) {
   const img = new Image();
   img.src = url;
-  layers.push({ img, x, z, l });
+  layers.push({ img, x, z, l, depth });
 }
 const $ = (id) => document.getElementById(id);
 const w = 720,
@@ -50,8 +53,8 @@ export function chartMarkup(r, f) {
       360) %
       360,
   ).padStart(3, "0");
-  return `<div class="eyebrow">NORTHERN CALIFORNIA　 /　 ${destinations.length} AIRPORTS</div>
- <h1>湾区航图<span>北加州</span></h1>
+  return `<div class="eyebrow">CALIFORNIA · NEVADA　 /　 ${destinations.length} AIRPORTS</div>
+ <h1>湾区航图<span>北加州 · 内华达</span></h1>
  <div class="geoGrid"><div class="mapStage"><canvas width="1440" height="876" id="chart" aria-label="北加州地形与机场，滚轮可缩放，拖动可平移"></canvas>
  <div class="zoomTools"><button data-action="closer" aria-label="放大">＋</button><button data-action="further" aria-label="缩小">−</button><button data-action="fit">航线</button><button data-action="allFields">全区</button></div>
  <div id="coords">拖动平移　·　滚轮缩放　·　点击地图放置观景点</div></div>
@@ -59,7 +62,7 @@ export function chartMarkup(r, f) {
  ${destinations.map((a, i) => `<button class="field" data-action="dest${i}" aria-pressed="${r === a}"><b>${a.code}</b>${fieldNames[a.code]}<em>${a.id}　${Math.round(a.len)} m</em></button>`).join("")}</div></div>
  <div class="infoBar"><div><b>${depart ? "旧金山出发" : f?.tour ? "正在飞行" : "当前目标"}　/　${name}${r === initial && (depart || f?.tour) ? "环飞" : ""}　${r.id}</b>
  <span>${depart || f?.tour ? "计划约 " + route.km + " 公里" : "距跑道 " + (Math.hypot(f.x - r.x, f.z - r.z) / 1000).toFixed(1) + " 公里"}　·　真航向 ${direction}°　·　海拔 ${r.y} 米</span></div>
- <button class="gold" data-action="resume">${f ? "返回驾驶" : "返回机坪"}</button>
+ <button data-action="nearview">地标近看</button><button class="gold" data-action="resume">${f ? "返回驾驶" : "返回机坪"}</button>
  ${f ? '<button data-action="final">练习降落</button><button data-action="terminal">机场上空</button>' : ""}</div>
  <p id="mapHint">${f?.tour ? "选择其他机场会解除当前自动飞行。" : depart ? "在机位选好目的地，再自行滑到旧金山 28R，对正后按 T 沿图中航线飞行。" : "黄色虚线指向跑道前 10 公里的进近点，航向 " + inbound + "°。抵达后对准 " + direction + "°，建议海拔约 " + Math.round((r.y + 539) * 3.28084) + " 英尺。"}${f ? " 选择练习或观景点会重置飞行。" : " 登机后可使用空中观景点。"}</p>
  ${
@@ -166,7 +169,14 @@ export function openChart(r, player, select) {
     ctx.fillRect(0, 0, w, h);
     const [l, t] = geo(0, 0),
       [right, bottom] = geo(w, h);
-    if (l < -95000 || right > 191000 || t < -148000 || bottom > 138000)
+    const base = layers[0];
+    if (
+      !base.img.naturalWidth ||
+      l < base.x ||
+      right > base.x + base.l ||
+      t < base.z ||
+      bottom > base.z + base.depth
+    )
       relief();
     ctx.globalCompositeOperation = "source-over";
     for (const layer of layers) {
@@ -183,7 +193,7 @@ export function openChart(r, player, select) {
         X(layer.x),
         Z(layer.z),
         layer.l / meters,
-        layer.l / meters,
+        layer.depth / meters,
       );
     }
     ctx.globalAlpha = 1;

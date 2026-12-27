@@ -1,4 +1,4 @@
-import { landByte, shoreShader } from "./hydrology.js";
+import { landByte, highByte, lakeByte, shoreShader } from "./hydrology.js";
 import * as T from "three";
 import { unzlibSync } from "fflate";
 import depthBuffer from "../data/region-shadows.bin";
@@ -9,12 +9,14 @@ export function shadowSheet() {
     const heights = unzlibSync(
       Uint8Array.from(atob(depthBuffer), (c) => c.charCodeAt(0)),
     );
-    const map = new Uint8Array(heights.length * 2);
+    const map = new Uint8Array(heights.length * 4);
     for (let i = 0; i < heights.length; i++) {
-      map[2 * i] = heights[i];
-      map[2 * i + 1] = landByte(i);
+      map[4 * i] = heights[i];
+      map[4 * i + 1] = landByte(i);
+      map[4 * i + 2] = highByte(i);
+      map[4 * i + 3] = lakeByte(i);
     }
-    depth = new T.DataTexture(map, 4096, 4096, T.RGFormat);
+    depth = new T.DataTexture(map, 4096, 4096, T.RGBAFormat);
     depth.magFilter = depth.minFilter = T.LinearFilter;
     depth.needsUpdate = true;
   }

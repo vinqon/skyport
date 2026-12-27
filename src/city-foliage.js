@@ -18,6 +18,11 @@ export function foliage(scene) {
     const x = view.getInt16(i, true),
       z = view.getInt16(i + 2, true),
       h = bytes[i + 4];
+    // The Steiner block supplies measured-scale, three-dimensional street trees.
+    if (x > -5123 && x < -5093 && z > -17386 && z < -17303) continue;
+    // The plaza and lagoon have their own three-dimensional landscaping.
+    if (Math.abs(x + 1682) < 137 && Math.abs(z + 19429) < 122) continue;
+    if (Math.abs(x + 6477) < 68 && Math.abs(z + 20304) < 114) continue;
     const y = height(x, z);
     if (y < 1.7 || blocked(x, z, y + 2)) continue;
     centers.push(x, y + 0.51 * h, z);

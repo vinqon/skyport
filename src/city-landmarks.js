@@ -1,3 +1,4 @@
+import { ferryBuilding, palace } from "./bay-icons.js";
 import { cityShadow, shadowSheet } from "./city-light.js";
 import { height, obstacle } from "./world.js";
 import { box, group, bake, cyl, rod, face, rng, sphere } from "./mesh.js";
@@ -221,26 +222,6 @@ function waterfront(root) {
   }
   cyl(coit, pale, 0, 54.2, 0, 10, 10, 1.7);
   cyl(coit, pale, 0, 62.1, 0, 10, 10, 2.8);
-  const ferry = base(root, -1626, -19485, 137, 171, 75, -0.885);
-  box(ferry, pale, 0, 5, 0, 209, 18, 45);
-  box(ferry, 0x807872, 0, 15, 0, 211, 2.1, 46);
-  for (let i = -100; i <= 100; i += 6)
-    for (let k of [-1, 1]) {
-      box(ferry, slate, i, 8, k * 22.6, 3.5, 8, 0.4);
-      box(ferry, pale, i + 2.6, 6, k * 22.6, 1.1, 15, 2);
-    }
-  box(ferry, 0xd5cbbf, 0, 31, 15, 13, 42, 12);
-  for (let j = 0; j < 4; j++) {
-    const clock = group(ferry, 0, 0, 15);
-    clock.rotation.y = (j * Math.PI) / 2;
-    cyl(clock, 0x393b39, 0, 45, 6.7, 3.66, 3.66, 0.56).rotation.x = Math.PI / 2;
-    cyl(clock, pale, 0, 45, 7, 3.29, 3.29, 0.35).rotation.x = Math.PI / 2;
-    rod(clock, slate, [0, 45, 7.4], [1.5, 46, 7.4], 0.21);
-    rod(clock, slate, [0, 45, 7.4], [-1, 42.5, 7.4], 0.21);
-    box(clock, pale, 4.5, 55, 4.5, 2, 9, 2);
-  }
-  cyl(ferry, 0x677869, 0, 65, 15, 0.36, 10, 15, 4).rotation.y = 0.785;
-  rod(ferry, silver, [0, 72, 15], [0, 78, 15], 0.32);
   const chase = base(root, -1096, -16416, 156, 148, 38);
   cyl(chase, glass, 0, 11, 0, 80, 76, 31, 42).scale.z = 0.94;
   for (let j = 0; j < 5; j++)
@@ -248,14 +229,6 @@ function waterfront(root) {
       0.94;
   cyl(chase, pale, 0, 35, 0, 74, 76, 3, 42).scale.z = 0.94;
   cyl(chase, 0xbdb9af, 0, 37, 0, 60, 60, 1, 42).scale.z = 0.94;
-  const palace = base(root, -6476, -20304, 55, 55, 48);
-  for (let i = 0; i < 12; i++) {
-    const arch = group(palace);
-    arch.rotation.y = (i * Math.PI) / 6;
-    cyl(arch, 0xdab47e, 0, 13, 20, 1.95, 2.27, 30, 9);
-  }
-  cyl(palace, 0xd4ac80, 0, 29, 0, 23, 23, 5, 18);
-  sphere(palace, 0x92816d, 0, 31.2, 0, 21, 16.7, 21);
   const alcatraz = base(root, -4174, -22894, 11, 11, 26);
   cyl(alcatraz, pale, 0, 10, 0, 2.3, 3.5, 24);
   cyl(alcatraz, slate, 0, 22, 0, 3.5, 3.5, 1.8);
@@ -313,6 +286,8 @@ function sutro(root) {
 }
 export function landmarks(scene) {
   const core = group(scene);
+  ferryBuilding(scene);
+  palace(scene);
   downtown(core);
   waterfront(core);
   ballpark(core);

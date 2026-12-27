@@ -18,6 +18,7 @@ def get(name):
                 "55",
                 "--retry",
                 "2",
+                "--retry-all-errors",
                 f"https://www2.census.gov/geo/tiger/TIGER2025/{name}",
             ]
         )
@@ -27,12 +28,17 @@ def get(name):
 
 
 counties = "001 005 007 009 011 013 017 021 033 041 047 053 055 061 067 069 075 077 081 085 087 095 097 099 101 113 115".split()
+westCounties = (
+    ["06" + id for id in counties]
+    + ["06" + id for id in "003 035 057 063 091 109 051 043".split()]
+    + ["32" + id for id in "001 005 019 029 031 510 027".split()]
+)
 if __name__ == "__main__":
     with ThreadPoolExecutor(4) as p:
         for result in p.map(
             get,
             ["COUNTY/tl_2025_us_county.zip"]
-            + [f"AREAWATER/tl_2025_06{id}_areawater.zip" for id in counties],
+            + [f"AREAWATER/tl_2025_{id}_areawater.zip" for id in westCounties],
         ):
             print(result, result.stat().st_size, flush=True)
 
@@ -42,6 +48,14 @@ regions = [
     [-14500, -36100, 30, 3072, 0, 1024, 2048],
     [32500, 100000, 21, 3072, 2048, 1024, 1024],
     [16500, 14900, 28, 3072, 3072, 1024, 1024],
+]
+
+
+mountain_regions = [
+    [50000, -257000, 80, 0, 0, 3072, 4096],
+    [196800, -185100, 26, 3072, 0, 1024, 2048],
+    [216000, -221500, 25, 3072, 2048, 1024, 1024],
+    [180600, -201000, 22, 3072, 3072, 1024, 1024],
 ]
 
 
@@ -64,12 +78,32 @@ def raster():
             if rec.STATEFP in ("06", "32"):
                 land.extend(contours(f.shape(rec.oid)))
     water = []
-    for id in counties:
-        with shapefile.Reader(f"cache/tl_2025_06{id}_areawater.zip") as f:
-            for s in f.iterShapes():
-                water.extend(sorted(contours(s), key=lambda t: t[0]))
+    lake = []
+    for id in westCounties:
+        with shapefile.Reader(f"cache/tl_2025_{id}_areawater.zip") as f:
+            for rec in f.iterShapeRecords():
+                parts = sorted(contours(rec.shape), key=lambda t: t[0])
+                water.extend(parts)
+                if (
+                    "tahoe" in (rec.record.FULLNAME or "").lower()
+                    and rec.record.AWATER > 1000000
+                ):
+                    print(
+                        "Matched",
+                        id,
+                        rec.record.FULLNAME,
+                        rec.record.AWATER,
+                        flush=True,
+                    )
+                    lake.extend(parts)
+    render(land, water, regions, "water", [])
+    render(land, water, mountain_regions, "mountain", lake)
+
+
+def render(land, water, zones, stem, lake):
+    tags = np.zeros((4096, 4096), dtype="uint8")
     result = np.zeros((4096, 4096), dtype=np.uint8)
-    for X, Z, step, u, v, w, h in regions:
+    for X, Z, step, u, v, w, h in zones:
 
         def fill(draw, paths, value):
             for hole, ((x, z), (a, b)), p in paths:
@@ -103,7 +137,11 @@ def raster():
                 (42466, 112322),
             ]
             draw.polygon([((x - X) / step, (z - Z) / step) for x, z in coast], 0)
-        result[v : v + h, u : u + w] = np.array(mask)
+        if lake:
+            tag = Image.new("L", (w, h), 0)
+            fill(ImageDraw.Draw(tag), lake, 255)
+            tags[v : v + h, u : u + w] = np.asarray(tag)
+        result[v : v + h, u : u + w] = np.asarray(mask)
         print(
             "Water coverage",
             X,
@@ -111,10 +149,12 @@ def raster():
             round(100 * (1 - np.array(mask).mean() / 255), 1),
             "%",
         )
-    Path("data/water-mask.bin").write_bytes(np.packbits(result).tobytes())
+    Path(f"data/{stem}-mask.bin").write_bytes(np.packbits(result).tobytes())
     import json
 
-    Path("data/water-regions.json").write_text(json.dumps(regions, indent=1) + "\n")
+    Path(f"data/{stem}-regions.json").write_text(json.dumps(zones, indent=1) + "\n")
+    if lake:
+        Path("data/tahoe-mask.bin").write_bytes(np.packbits(tags).tobytes())
 
 
 if __name__ == "__main__":

@@ -27,7 +27,16 @@ def download(id):
     if not f.is_file():
         url = f"https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{L}/{z}/{x}"
         data = subprocess.check_output(
-            ["curl", "-fsSL", "--max-time", "18", "--retry", "2", url]
+            [
+                "curl",
+                "-fsSL",
+                "--max-time",
+                "18",
+                "--retry",
+                "2",
+                "--retry-all-errors",
+                url,
+            ]
         )
         with Image.open(io.BytesIO(data)) as im:
             assert im.size == (256, 256)
@@ -39,7 +48,16 @@ def download(id):
 if __name__ == "__main__":
     with ThreadPoolExecutor(4) as pool:
         for name, x, z, width in airports():
-            if name not in ("KSMF", "KSTS", "KAPC", "KMOD"):
+            if name not in (
+                "KSMF",
+                "KSTS",
+                "KAPC",
+                "KMOD",
+                "KTVL",
+                "KTRK",
+                "KMHR",
+                "KRNO",
+            ):
                 continue
             L = 15
             r = 2320 if name == "KSMF" else 1930

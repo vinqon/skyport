@@ -503,7 +503,7 @@
       .fields {
         display: grid;
         gap: 3px;
-        grid-template-rows: auto repeat(10, 1fr);
+        grid-template-rows: auto repeat(14, 1fr);
       }
       .fields > div {
         font-size: 12px;
@@ -617,6 +617,89 @@
           font-size: 13px;
         }
       }
+      .atlas button.field {
+        padding: 4px 10px;
+      }
+      .atlas .locations button {
+        padding: 0 9px;
+      }
+      .atlas .infoBar button {
+        padding: 0 12px;
+      }
+      #visits {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      .siteTop,
+      #exitVisit {
+        position: absolute;
+        top: 20px;
+      }
+      .siteTop {
+        left: 2%;
+        display: flex;
+        align-items: center;
+        padding: 13px 17px;
+        gap: 16px;
+      }
+      .siteTop b {
+        font-size: 18px;
+      }
+      .siteTop a {
+        color: #ffcb68;
+        font-size: 13px;
+      }
+      .siteTop small {
+        letter-spacing: 1px;
+        color: #ffcb68;
+      }
+      #exitVisit {
+        right: 2%;
+      }
+      .siteBottom {
+        position: absolute;
+        bottom: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 7px;
+      }
+      .siteBottom span {
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        top: -28px;
+        color: #fff;
+        white-space: nowrap;
+        text-shadow: 0 1px 5px black;
+        font-size: 13px;
+      }
+      #siteChoices {
+        display: flex;
+        gap: 6px;
+      }
+      #siteChoices [aria-pressed="true"] {
+        background: #ffcd7c;
+        color: #121a23;
+        font-weight: bold;
+      }
+      @media (max-width: 1040px) {
+        .siteTop span,
+        #visit {
+          display: none;
+        }
+      }
+      @media (max-width: 760px) {
+        .siteTop small,
+        #resetVisit {
+          display: none;
+        }
+        .siteBottom button {
+          font-size: 11px;
+          padding: 0 5px;
+        }
+      }
     </style>
   </head>
   <body>
@@ -637,6 +720,7 @@
               <path d="M2 7h5l2-3h6l2 3h5v13H2z" />
               <circle cx="12" cy="13" r="4" /></svg
             ><span id="viewName">驾驶舱</span></button
+          ><button id="visit" title="按 O 近看地标">地标</button
           ><button id="map">
             <svg viewBox="0 0 24 24">
               <path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15" /></svg
@@ -683,6 +767,21 @@
         ><span>拖动鼠标环视</span><span><kbd>1–5</kbd><b>前往机位</b></span>
       </div>
       <div id="fleet"><b>北停机坪</b>5 架客机可登机</div>
+    </div>
+    <div id="visits" hidden>
+      <div class="siteTop glass">
+        <small id="siteIndex"></small><b id="siteLabel"></b
+        ><span id="siteNote"></span
+        ><a id="siteRef" rel="noopener noreferrer" target="_blank"
+          >Google 地图相册 ↗</a
+        >
+      </div>
+      <button id="exitVisit">返回游戏　Esc</button>
+      <div class="siteBottom">
+        <span>拖动环视　·　滚轮缩放　·　U 隐藏界面</span>
+        <div id="siteChoices"></div>
+        <button id="resetVisit">复位</button>
+      </div>
     </div>
     <div id="screen" hidden>
       <article>
