@@ -207,6 +207,10 @@ export function create(a, r, mode = "stand") {
     load: 1,
     distance: 0,
     brake: false,
+    steering: 0,
+    taxiAssist: stand,
+    checked: false,
+    offPavement: 0,
   };
 }
 const move = (a, b, v) => a + clamp(b - a, -v, v);
@@ -303,15 +307,27 @@ export function step(f, u, dt, env) {
           );
   } else {
     if (ground && app) f.throttle = 0;
-    else f.throttle = clamp(f.throttle + (u.thrust || 0) * dt * 0.43, 0, 1);
+    else if (ground && f.taxiAssist) {
+      // Taxi speed protection only adjusts power. Steering stays with the player.
+      const high = v > 7.8 ? 0.04 : 0.255;
+      f.throttle = clamp(f.throttle + (u.thrust || 0) * dt * 0.18, 0, 0.255);
+      if (u.brake || f.park) f.throttle = 0;
+      if (v > 7.25)
+        f.throttle = Math.min(
+          f.throttle,
+          Math.max(high, 0.26 - (v - 7.25) * 0.41),
+        );
+    } else f.throttle = clamp(f.throttle + (u.thrust || 0) * dt * 0.43, 0, 1);
     if (!ground) {
       f.rollRate = move(f.rollRate, (u.roll || 0) * 0.37, dt * 1.3);
       f.bank = clamp(f.bank + f.rollRate * dt, -1.42, 1.42);
     } else {
       f.bank = 0;
       f.rollRate = 0;
-      f.h +=
-        (u.roll || u.yaw || 0) * Math.min(v * 0.066, 3 / Math.max(1, v)) * dt;
+      const steer = clamp(u.roll || (u.yaw || 0) * 0.23, -1, 1);
+      f.steering = move(f.steering, steer, (steer ? 2.25 : 3.75) * dt);
+      const radius = 15 + 0.17 * a.len;
+      f.h += f.steering * Math.min(v / radius, 2.65 / Math.max(1, v)) * dt;
     }
     const command = (u.pitch || 0) * rad * (ground ? 4.6 : 5.2);
     f.pitchRate = move(f.pitchRate, command, dt * 0.39);
@@ -358,7 +374,19 @@ export function step(f, u, dt, env) {
     g;
   f.load = ground ? 1 : lift / g;
   if (ground) {
-    const friction = (f.brake ? 3.1 : 0.16) + (env.rough?.(f.x, f.z) ? 1.1 : 0);
+    const rough = env.rough?.(f.x, f.z);
+    const friction = (f.brake ? 3.1 : 0.16) + (rough ? 1.1 : 0);
+    f.offPavement = rough ? f.offPavement + v * dt : 0;
+    if (f.offPavement > 26 && v > 19) return fail("高速驶离铺装道面");
+    if (f.taxiAssist && env.runway) {
+      const r = env.runway(f.x, f.z);
+      if (
+        r &&
+        Math.abs(Math.sin(r.h - f.h)) < Math.sin(7 * rad) &&
+        Math.abs(r.local(f.x, f.z)[1]) < 18
+      )
+        f.taxiAssist = false;
+    }
     f.speed = Math.max(0, v + (acc - friction) * dt);
     if (f.park) f.speed = 0;
     if (f.pitch > rad * 11.5 && v > 40) return fail("机尾擦地");
@@ -456,6 +484,15 @@ export function tourPilot(f) {
   f.park = false;
   if (f.ground || f.y < 115) {
     f.throttle = 1;
+    if (f.ground) {
+      const [, cross] = f.r.local(f.x, f.z);
+      const correction =
+        wrap(f.r.h - f.h) - Math.atan2(cross, Math.max(42, f.speed * 2.1));
+      return {
+        roll: clamp(correction * 2, -0.36, 0.36),
+        pitch: f.ias >= f.a.vr && f.pitch < 10.4 * rad ? 1 : 0,
+      };
+    }
     if (!f.ground) f.gear = false;
     return { pitch: f.ias >= f.a.vr && f.pitch < 10.4 * rad ? 1 : 0 };
   }

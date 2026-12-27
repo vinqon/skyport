@@ -376,6 +376,17 @@
           text-align: center;
         }
       }
+      @media (max-width: 1180px) {
+        #viewName {
+          display: none;
+        }
+      }
+      @media (max-width: 960px) {
+        #view {
+          width: 36px;
+          padding: 0;
+        }
+      }
     </style>
   </head>
   <body>
@@ -391,7 +402,12 @@
           <div id="place">KSFO　旧金山国际机场</div>
         </div>
         <div class="row">
-          <button id="map">
+          <button id="view" hidden title="按 C 循环视角，数字键 1 至 8 直达">
+            <svg viewBox="0 0 24 24">
+              <path d="M2 7h5l2-3h6l2 3h5v13H2z" />
+              <circle cx="12" cy="13" r="4" /></svg
+            ><span id="viewName">驾驶舱</span></button
+          ><button id="map">
             <svg viewBox="0 0 24 24">
               <path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15" /></svg
             >航图

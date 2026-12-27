@@ -1,4 +1,4 @@
-import { kt, ft, rad, clamp, air, approachData } from "./flight.js";
+import { kt, ft, rad, air } from "./flight.js";
 export const heading = (h) =>
   String(((Math.round(h / rad) % 360) + 360) % 360).padStart(3, "0");
 const lime = "#70f4b2",
@@ -8,8 +8,7 @@ const lime = "#70f4b2",
   white = "#e9f2f6",
   magenta = "#fd7afe";
 export function cockpit(c, W, H, f) {
-  const w = 1600,
-    h = (H / W) * w;
+  const w = 1600;
   c.save();
   c.scale(W / w, W / w);
   const color = f.a.brand === "AIRBUS" ? "#415566" : "#514f48";
@@ -74,61 +73,8 @@ export function cockpit(c, W, H, f) {
       c.stroke();
     }
   }
-  const k = clamp(h / 890, 0.65, 1.18);
-  const top = h - 330 * k;
-  for (const j of [1, -1]) {
-    c.save();
-    if (j < 0) {
-      c.translate(w, 0);
-      c.scale(-1, 1);
-    }
-    poly(
-      [
-        [0, 0],
-        [100, 0],
-        [241, top - 3],
-        [150, top + 8],
-      ],
-      "#191f27",
-      "#101820",
-    );
-    poly(
-      [
-        [13, 0],
-        [72, 0],
-        [211, top],
-        [171, top],
-      ],
-      grad(0, top, "#59646b", "#252d38", "#141b23"),
-    );
-    poly(
-      [
-        [0, top - 70],
-        [281, top + 4],
-        [358, h],
-        [0, h],
-      ],
-      "#232c33",
-    );
-    line(0, top - 75, 279, top, ink, 11);
-    line(223, top - 13, 482, top - 37, "#111a20", 6);
-    line(353, top - 26, 672, top - 8, "#16202b", 4);
-    c.restore();
-  }
-  poly(
-    [
-      [0, 0],
-      [1600, 0],
-      [1600, 45],
-      [1310, 19],
-      [292, 19],
-      [0, 45],
-    ],
-    "#19222c",
-  );
-  c.translate(800, top);
-  c.scale(k, k);
-  c.translate(-800, 0);
+  // Draw the dashboard onto the texture of the 3D instrument console.
+  c.translate(0, 28);
   rect(-1100, 38, 3800, 550, grad(28, 430, "#131a22", color, "#1d262f"));
   poly(
     [
@@ -151,11 +97,6 @@ export function cockpit(c, W, H, f) {
     "#0e141c",
   );
   rect(197, 3, 1210, 76, color, 8, "#11191f");
-  function knob(x, y, r) {
-    circle(x + 2, y + 3, r + 2, "#151d25");
-    circle(x, y, r, grad(y - r, y + r, "#b5bdc0", "#515e6a"), "#a5aeae");
-    line(x, y, x, y - r + 1, white, 2);
-  }
   const hdg = heading(f.h);
   for (let i = 0; i < 4; i++) {
     let x = 512 + i * 159;
@@ -173,10 +114,8 @@ export function cockpit(c, W, H, f) {
       20,
       amber,
     );
-    knob(x, 62, 13);
   }
   for (const x of [240, 305, 380, 1125, 1212, 1328]) {
-    knob(x, 48, 18);
     txt(x < 400 ? "RANGE" : "BARO", x, 18, 10);
     for (let i = -5; i <= 5; i++)
       line(
@@ -375,7 +314,13 @@ export function cockpit(c, W, H, f) {
     14,
     lime,
   );
-  txt("STANDBY", 1285, 129, 14);
+  txt(
+    f.park ? "PARK BRK" : f.brake ? "BRAKE" : "STANDBY",
+    1285,
+    129,
+    14,
+    f.brake ? amber : white,
+  );
   circle(1285, 207, 59, "#141d28", "#5d6870");
   txt(Math.round(f.ias * kt) + " KT", 1285, 203, 18, lime);
   txt(Math.round(f.y * ft) + " FT", 1285, 230, 17);

@@ -20,3 +20,8 @@
 ## 运行库
 
 三维渲染使用 [Three.js](https://threejs.org/)，解压使用 [fflate](https://github.com/101arrowz/fflate)。构建时将两者的许可与署名附在离线网页中。
+
+## 扩充的机场和街区
+
+- src/airportSurvey.js 内的滑行道边界、等待线和廊桥来自同一旧金山 OpenStreetMap 切片的简化数据。机场塔台参考[旧金山机场资料](https://www.flysfo.com/pt-pt/node/15364)，地面标记参考[美国联邦航空管理局资料](https://www.faa.gov/AIR_TRAFFIC/PUBLICATIONS/atpubs/aim_html/chap2_section_3.html)。地勤设备位置、机位连接道、滑行道宽度和建筑外立面由游戏估算。
+- 圣何塞数据和地标来源见 [CITY.md](CITY.md)。同样适用 OpenStreetMap 署名与开放数据库许可。

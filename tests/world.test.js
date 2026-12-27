@@ -86,3 +86,48 @@ for (const a of fleet)
       JSON.stringify([f.leg, f.crash, f.x, f.z, f.y, f.h, f.ias, f.pitch]),
     );
   });
+import { taxiRoute, guide } from "../src/taxi.js";
+import data from "../data/bay.json" with { type: "json" };
+import { clamp, wrap } from "../src/flight.js";
+for (const a of fleet)
+  test(a.name + " manual departure from stand through C and C2", () => {
+    const route = taxiRoute(a, r, data);
+    const f = create(a, r);
+    f.park = false;
+    let max = 0,
+      cleared = false,
+      roll = 0;
+    // A simulated pilot uses only left/right keys, throttle and brakes, no position edits.
+    for (let i = 0; i < 90 * 900 && !f.crash; i++) {
+      const n = guide(f, route);
+      if (i % 9 === 0) {
+        const [x, z] = n.onStrip
+          ? r.at(n.sRunway + Math.max(38, f.speed * 2))
+          : route.at(n.s + 17);
+        const angle = wrap(Math.atan2(x - f.x, f.z - z) - f.h);
+        roll =
+          Math.abs(angle - f.steering * 0.043) < 0.009
+            ? 0
+            : Math.sign(angle - f.steering * 0.043);
+      }
+      if (!f.ground) break;
+      if (n.phase === "C2" && n.hold <= 14 && f.speed < 0.15) cleared = true;
+      const stop = n.phase === "C2" && n.hold <= 14 && !cleared;
+      step(
+        f,
+        {
+          roll,
+          thrust: stop ? -1 : 1,
+          brake: stop,
+          pitch: f.ias >= a.vr && f.pitch < 10.6 * rad ? 1 : 0,
+        },
+        1 / 90,
+        env,
+      );
+      if (f.taxiAssist) max = Math.max(max, n.dist);
+    }
+    assert.ok(
+      cleared && !f.crash && !f.ground && f.distance > 3500 && max < 10,
+      JSON.stringify([f.crash, f.x, f.z, f.speed, cleared, max, f.distance]),
+    );
+  });
