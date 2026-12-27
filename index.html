@@ -1003,12 +1003,258 @@
           display: block;
         }
       }
+      #languageBox {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        position: absolute;
+        z-index: 15;
+        top: 24px;
+        right: 2.5%;
+        height: 40px;
+        min-width: 80px;
+        pointer-events: auto;
+        font-size: 13px;
+      }
+      #languageBox svg {
+        width: 16px;
+        height: 16px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.6;
+      }
+      #languageBox select {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        cursor: pointer;
+      }
+      #languageBox:focus-within,
+      #languageBox:hover {
+        outline: 1px solid #ffcb66;
+      }
+      header {
+        right: calc(2.5% + 89px);
+      }
+      #exitVisit {
+        right: calc(2.5% + 90px);
+      }
+      #filmHeader {
+        right: calc(2.5% + 90px);
+      }
+      #screen article {
+        position: relative;
+      }
+      #screen article #languageBox {
+        right: 86px;
+        top: 29px;
+        z-index: 2;
+      }
+      #screen.atlas article #languageBox {
+        top: 16px;
+        right: 76px;
+      }
+
+      @media (max-width: 840px) {
+        #screen article #languageBox {
+          top: 18px;
+          right: 74px;
+        }
+      }
+      @media (max-width: 1180px) {
+        #view svg {
+          display: block;
+        }
+      }
+
+      #screen article h1,
+      #screen article .eyebrow {
+        padding-right: 130px;
+      }
+      body:has(#layer[hidden]):not(
+          :has(
+            #visits:not([hidden]),
+            #landingFilm:not([hidden]),
+            #impactBar:not([hidden]),
+            #screen:not([hidden])
+          )
+        )
+        #languageBox {
+        display: none;
+      }
+      :lang(en) #place {
+        letter-spacing: 0;
+      }
+      html:lang(en) .geoGrid {
+        grid-template-columns: minmax(0, 1fr) 305px;
+      }
+      html:lang(en) .field {
+        letter-spacing: 0;
+        grid-template-columns: 43px minmax(0, 1fr) 89px;
+      }
+      html:lang(en) .atlas .locations button {
+        height: 26px;
+        font-size: 11.5px;
+        padding: 0 7px;
+      }
+      html:lang(en) .control {
+        gap: 10px;
+        line-height: 1.35;
+      }
+      html:lang(en) .control kbd {
+        flex-shrink: 0;
+      }
+      html:lang(en) #filmHeader .glass {
+        max-width: calc(100% - 160px);
+      }
+      html:lang(en) #impactBar strong {
+        white-space: normal;
+      }
+      html:lang(en) #tip {
+        max-width: min(460px, 90vw);
+        white-space: normal;
+      }
+      html:lang(en) .field em {
+        font-size: 11px;
+      }
+      html:lang(en) #filmData {
+        font-size: 12px;
+      }
+      @media (max-width: 1180px) {
+        html:lang(en) .infoBar {
+          flex-wrap: wrap;
+        }
+      }
+      @media (max-width: 860px) {
+        html:lang(en) .control {
+          flex-wrap: wrap;
+        }
+      }
+
+      html:lang(en) #quickStart button {
+        min-width: 170px;
+        gap: 10px;
+      }
+      html:lang(en) #flight {
+        max-width: 94vw;
+        white-space: normal;
+        text-align: center;
+        height: auto;
+        min-height: 40px;
+        padding: 8px 14px;
+      }
+      html:lang(en) #filmBar {
+        width: min(1090px, 95%);
+      }
+      html:lang(en) .siteTop {
+        max-width: calc(96vw - 245px);
+      }
+      html:lang(en) #siteChoices button {
+        font-size: 12px;
+        height: 33px;
+        padding: 0 9px;
+      }
+      html:lang(en) #siteNote {
+        line-height: 1.3;
+      }
+      @media (max-width: 1600px) {
+        html:lang(en) #place {
+          display: none;
+        }
+        header button:not(.icon) {
+          padding: 0 8px;
+        }
+        header button:not(.icon) svg {
+          display: none;
+        }
+      }
+      @media (max-width: 1460px) {
+        #place {
+          display: none;
+        }
+      }
+      @media (max-width: 1320px) {
+        html:lang(en) #viewName {
+          display: none;
+        }
+        #view svg {
+          display: block;
+        }
+        header .row:last-child {
+          gap: 4px;
+        }
+      }
+      @media (max-width: 1120px) {
+        #brand span {
+          display: none;
+        }
+        html:lang(en) #siteNote {
+          display: none;
+        }
+      }
+      @media (max-width: 1050px) {
+        #languageBox {
+          top: 13px;
+        }
+      }
+      @media (max-width: 920px) {
+        html:lang(en) .geoGrid {
+          grid-template-columns: 1fr;
+        }
+        #brand {
+          display: none;
+        }
+        header {
+          justify-content: flex-end;
+        }
+        html:lang(en) .fields {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 760px) {
+        header .row {
+          flex-wrap: wrap;
+        }
+        #screen article h1 {
+          padding-right: 0;
+          margin-top: 26px;
+        }
+        #screen article .eyebrow {
+          padding-right: 135px;
+        }
+        #languageBox {
+          min-width: 64px;
+        }
+        #languageBox svg {
+          display: none;
+        }
+        #siteChoices button,
+        html:lang(en) #siteChoices button {
+          padding: 0 4px;
+          height: 25px;
+          font-size: 11px;
+        }
+        #stations {
+          max-width: 98vw;
+          flex-wrap: wrap;
+          justify-content: center;
+        }
+        #stations button {
+          padding: 0 5px;
+        }
+        html:lang(en) .fields {
+          grid-template-columns: 1fr;
+        }
+      }
     </style>
-  <link rel="modulepreload" href="./flight-LKKY6VHL.js"><meta property="og:title" content="Skyport · 加州飞行">
-<meta property="og:description" content="驾驶五款客机，探索加州和内华达州的 23 座机场。可直接起飞，也可步行登机。">
+  <link rel="modulepreload" href="./flight-VBH3UEQJ.js"><meta data-en="Skyport · California Flight" property="og:title" content="Skyport · 加州飞行">
+<meta data-en="Fly five airliners to 23 airports in California and Nevada. Board on foot or start in the air." property="og:description" content="驾驶五款客机，探索加州和内华达州的 23 座机场。可直接起飞，也可步行登机。">
 <meta property="og:image" content="https://vinqon.github.io/skyport/welcome.jpg">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Crect width='44' height='44' rx='9' fill='%23102032'/%3E%3Cpath d='M4 21 39 6 29 38 18 25 33 12 14 23Z' fill='%23ffbf5a'/%3E%3C/svg%3E">
-<meta name="description" content="在加州上空飞行。从旧金山机坪登上五款客机，体验起飞、巡航、降落和回放。推荐使用电脑和键盘鼠标。">
+<meta data-en="Fly across California and Nevada in your desktop browser with a keyboard and mouse." name="description" content="在加州上空飞行。从旧金山机坪登上五款客机，体验起飞、巡航、降落和回放。推荐使用电脑和键盘鼠标。">
 <style>
 #splash{place-content:stretch;text-align:left;letter-spacing:normal;background:linear-gradient(90deg,rgba(5,15,27,.91),rgba(4,15,27,.29) 74%),linear-gradient(transparent 47%,rgba(6,17,28,.91)),url('./welcome.jpg') center/cover}
 #splash .intro{align-self:center;margin:6vw;width:min(460px,86vw)}
@@ -1028,17 +1274,85 @@
   <body>
     <div id="splash">
  <div class="intro">
-  <div class="region">CALIFORNIA　/　加州飞行</div>
+  <div class="region"><span data-en="CALIFORNIA　/　FLIGHT SIM">CALIFORNIA　/　加州飞行</span></div>
   <h1>SKYPORT</h1>
-  <p>从旧金山起飞，探索加州与内华达州的 23 座机场。<br>按 Enter 直接上跑道，按 Shift + Enter 从空中开始。</p>
+  <p><span data-en="Fly from San Francisco to 23 airports across California and Nevada.">从旧金山起飞，探索加州与内华达州的 23 座机场。</span><br><span data-en="Enter to start on the runway. Shift + Enter to start in the air.">按 Enter 直接上跑道，按 Shift + Enter 从空中开始。</span></p>
   <progress id="loadBar" value="0" max="100" aria-label="加载进度"></progress>
-  <div id="startProgress" role="status">正在准备地图和机队…</div>
-  <button id="retryLoad" hidden class="gold">重新加载</button>
+  <div id="startProgress" data-en="Preparing scenery and aircraft…" role="status">正在准备地图和机队…</div>
+  <button id="retryLoad" data-en="Retry" hidden class="gold">重新加载</button>
  </div>
- <div class="links">推荐电脑浏览器和键盘鼠标　·　<a href="https://github.com/vinqon/skyport#readme" target="_blank" rel="noopener">玩法和源码</a><br>
- © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · USGS · USDA · NASA · Microsoft · <a href="https://github.com/vinqon/skyport/blob/main/SOURCES.md" target="_blank" rel="noopener">数据来源</a> · <a href="./licenses.txt" target="_blank" rel="noopener">许可</a></div>
+ <div class="links"><span data-en="Best on desktop with a mouse and keyboard">推荐电脑浏览器和键盘鼠标</span>　·　<a href="https://github.com/vinqon/skyport#readme" target="_blank" rel="noopener"><span data-en="Guide and source">玩法和源码</span></a><br>
+ © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · USGS · USDA · NASA · Microsoft · <a href="https://github.com/vinqon/skyport/blob/main/SOURCES.md" target="_blank" rel="noopener"><span data-en="Data credits">数据来源</span></a> · <a href="./licenses.txt" target="_blank" rel="noopener"><span data-en="Licenses">许可</span></a></div>
 </div>
 
+    <div id="languageBox" class="glass">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" />
+        <ellipse cx="12" cy="12" rx="4" ry="9" />
+        <path d="M3 12h18" />
+      </svg>
+      <span id="langCode"></span><span aria-hidden="true">▾</span>
+      <select id="language" aria-label="语言 / Language">
+        <option value="auto">自动 / Auto</option>
+        <option value="zh" lang="zh-CN">简体中文</option>
+        <option value="en" lang="en">English</option>
+      </select>
+    </div>
+    <script>
+      // Run before the large game bundle. Both offline and Pages builds use
+      // the same language preference and can switch while assets are loading.
+      (() => {
+        const select = document.getElementById("language");
+        const key = "skyport.language";
+        try {
+          const saved = localStorage.getItem(key);
+          if (saved === "zh" || saved === "en") select.value = saved;
+        } catch {}
+        const labels = Array.from(
+          document.querySelectorAll("#splash [data-en]"),
+          (el) => [el, el.textContent],
+        );
+        const meta = Array.from(
+          document.querySelectorAll("meta[data-en]"),
+          (el) => [el, el.content],
+        );
+        function apply() {
+          const preferred =
+            navigator.languages?.[0] || navigator.language || "en";
+          const auto = /^zh(?:-|$)/i.test(preferred) ? "zh" : "en";
+          const lang = select.value === "auto" ? auto : select.value;
+          const en = lang === "en";
+          document.documentElement.lang = en ? "en" : "zh-CN";
+          document.title = en
+            ? "Skyport · California Flight"
+            : "Skyport · 加州飞行";
+          document.getElementById("langCode").textContent = en ? "EN" : "中文";
+          select.title = en
+            ? "Language · Choose Auto to follow your browser"
+            : "语言 · 选择自动以跟随浏览器";
+          for (const [el, zh] of labels)
+            el.textContent = en ? el.dataset.en : zh;
+          for (const [el, zh] of meta) el.content = en ? el.dataset.en : zh;
+          document
+            .getElementById("loadBar")
+            ?.setAttribute("aria-label", en ? "Loading progress" : "加载进度");
+          window.dispatchEvent(new Event("skyport-language"));
+        }
+        select.onchange = () => {
+          try {
+            if (select.value === "auto") localStorage.removeItem(key);
+            else localStorage.setItem(key, select.value);
+          } catch {}
+          apply();
+          select.blur();
+        };
+        select.addEventListener("keydown", (e) => e.stopPropagation());
+        window.addEventListener("languagechange", () => {
+          if (select.value === "auto") apply();
+        });
+        apply();
+      })();
+    </script>
     <canvas id="game"></canvas><canvas id="hud"></canvas>
     <div id="layer">
       <header>
@@ -1193,13 +1507,32 @@
       </article>
     </div>
     <script type="module">const files = [["assets/city-west-heights-17f3d0952e6f8eea.bin",3528933],["assets/sierra-relief-2d7c6b765e02a24f.bin",3451411],["assets/yosemite-relief-9bdb1e54ea3545ce.bin",3345112],["assets/coast-relief-99b9596cc0563147.bin",3322082],["assets/city-blocks-b21d4d9f8cc54edd.bin",3112813],["assets/angeles-relief-3b06deeffd7a6734.bin",2764978],["assets/region-shadows-eb83dd9d07461b2b.bin",2376218],["assets/terrain7-70562de7f4fb808b.bin",1889936],["assets/terrain10-1ac993421ef033c7.bin",1752147],["assets/city-20ee920aae2edeba.bin",1304490],["assets/diego-towns-764f80cbd70a9c1d.bin",1231702],["assets/socal-distance-1fb2a1f0923023f5.bin",1206809],["assets/diego-relief-f8c8e5c6c5628729.bin",1175934],["assets/angeles-urban-4c8578621896f082.bin",1041933],["assets/southcoast-distance-16e5e0dad06a37da.bin",998553],["assets/city-relief-50b831cbf89716f1.bin",957543],["assets/pacific-distance-02f5e61583644641.bin",924362],["assets/cloud-volume-26383fd15d70fc79.bin",908549],["assets/sierra-towns-58a741ef7dacba9d.bin",761270],["assets/city-east-7068b89be2c07777.bin",624618],["assets/yosemite-towns-26a7c48d8a1ed3bd.bin",545259],["assets/city-inland-ac02d5c1f8add5ac.bin",448669],["assets/sierra-canopy-7411c2352f9ad936.bin",435269],["assets/night-intensity-cd44b15a2f2d9e7a.bin",407512],["assets/yosemite-canopy-6ceb3f41c58c294b.bin",365017],["assets/coast-towns-58f47551375091a1.bin",355885],["assets/angeles-streets-6ce3284aa1ae269c.bin",284942],["assets/angeles-county-b58fa17a89dc7824.bin",220524],["assets/city-boroughs-ebd04c27c98f5a0c.bin",181024],["assets/water-mask-5235feb03f4a429a.bin",131336],["assets/mountain-mask-2b2737dfdf8b9341.bin",121063],["assets/city-trees-1c4968452953b0d7.bin",80814],["assets/southern-mask-3f1e2e72c5f873b4.bin",80413],["assets/city-block-tones-51bba7d2e46a2c41.bin",62455],["assets/tahoe-mask-3c59f9fd795cf0ba.bin",7993]];
-const entry = "./flight-LKKY6VHL.js";
+const entry = "./flight-VBH3UEQJ.js";
 const status = document.getElementById("startProgress");
 const bar = document.getElementById("loadBar");
 const retry = document.getElementById("retryLoad");
 retry.onclick = () => location.reload();
 const total = files.reduce((sum, [, size]) => sum + size, 0);
 let received = 0;
+let stage = "loading";
+function updateProgress() {
+  const en = document.documentElement.lang === "en";
+  if (stage === "loading") {
+    status.textContent =
+      (en ? "Loading scenery · " : "加载基础地图　") +
+      (received / 1e6).toFixed(1) +
+      " / " +
+      (total / 1e6).toFixed(1) +
+      " MB";
+  } else if (stage === "starting") {
+    status.textContent = en ? "Building the 3D scene…" : "正在创建三维场景…";
+  } else {
+    status.textContent = en
+      ? "Could not load game files. Check your connection and retry."
+      : "资源加载失败，请检查网络后重试。";
+  }
+}
+window.addEventListener("skyport-language", updateProgress);
 const core = new Map();
 globalThis.skyportData = core;
 // Static resources are content-addressed. Retry a transient connection failure,
@@ -1227,27 +1560,25 @@ async function load() {
     core.set(url, await globalThis.skyportLoad(url, size));
     received += size;
     bar.value = (94 * received) / total;
-    status.textContent =
-      "加载基础地图　" +
-      (received / 1e6).toFixed(1) +
-      " / " +
-      (total / 1e6).toFixed(1) +
-      " MB";
+    updateProgress();
   }
 }
 try {
   await Promise.all(Array.from({ length: 5 }, load));
-  status.textContent = "正在创建三维场景…";
+  stage = "starting";
+  updateProgress();
   bar.value = 97;
   await new Promise((resolve) =>
     requestAnimationFrame(() => requestAnimationFrame(resolve)),
   );
   await import(entry);
+  window.removeEventListener("skyport-language", updateProgress);
   core.clear();
   delete globalThis.skyportData;
 } catch (e) {
   console.error(e);
-  status.textContent = "资源加载失败，请检查网络后重试。";
+  stage = "failed";
+  updateProgress();
   retry.hidden = false;
 }
 </script>
