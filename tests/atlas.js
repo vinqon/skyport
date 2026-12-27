@@ -86,7 +86,7 @@ try {
   await stats("deck");
   await key("m");
   await snap("map");
-  assert.equal(await p.locator("button.field").count(), 18);
+  assert.equal(await p.locator("button.field").count(), 21);
   await p.locator("[data-action=dest3]").click();
   await snap("plan");
   await btn("全区");
@@ -131,6 +131,10 @@ try {
     ["bixby", "比克斯比桥"],
     ["morro", "莫罗湾"],
     ["pismo", "皮斯莫海滩"],
+    ["dtla", "洛杉矶市中心"],
+    ["hollywood", "好莱坞山"],
+    ["longbeach", "长滩港"],
+    ["barbara", "圣巴巴拉海滨"],
     ["city", "市区上空"],
     ["terminal", "机场上空"],
   ]) {
@@ -142,7 +146,7 @@ try {
     if (["city", "sac", "oak", "terminal"].includes(a)) await stats(a);
     await key("u");
   }
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < 21; i++) {
     await key("m");
     const apt = p.locator("[data-action=dest" + i + "]");
     await apt.click();

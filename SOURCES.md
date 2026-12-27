@@ -70,4 +70,11 @@
 - 参照 [Google 地图比克斯比桥照片](https://www.google.com/maps/search/Bixby+Creek+Bridge+Big+Sur)中的桥拱、混凝土桥墩、立柱和公路转弯，及[莫罗岩照片](https://www.google.com/maps/search/Morro+Rock+Morro+Bay+California)中的岩体色调、坡面和水线。照片只作为视觉参照。地形与道路使用[海岸资料](COAST.md)中列出的开放数据。
 - 圣路易斯奥比斯波和圣玛丽亚机场使用 OurAirports 跑道端点、开放街图和美国国家地图影像。另核对了[圣路易斯奥比斯波机场规划图](https://sloairport.com/wp-content/uploads/2024/02/Master-Plan.pdf#page=165)。本游戏使用局部平面投影，机场跑道长度由投影后的端点计算，可能与公布长度有差异。
 - 参考[美国联邦航空管理局机场标志标准](https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC-150-5340-18H-Airport-Signs.pdf#page=73)的黑底白字跑道剩余距离标志和[飞行员手册中的灯光说明](https://www.faa.gov/air_traffic/publications/media/AIM_Basic_dtd_12-24-26_Final.pdf#page=92)。距离数字以千英尺为单位，灯光方向、颜色和数量按游戏近似布置，未核对每条跑道的实际安装清单。
-- 新版驾驶舱参考文献和简化范围见[机长视角与仪表](COCKPIT.md)。雨天效果用本地程序模拟。机坪和主要跑道局部反射当前机队，机场建筑与其他景物没有全部反射，未模拟湿跑道制动、阵风、积冰或即时天气。
+- 新版驾驶舱参考文献和简化范围见[机长视角与仪表](COCKPIT.md)。雨天效果用本地程序模拟。机坪和主要跑道局部反射当前机队，机场建筑与其他景物没有全部反射，湿跑道制动见下文，未模拟阵风、积冰或即时天气。
+
+
+## 南加州、抓地力和回放
+
+- [南加州与洛杉矶](ANGELES.md)和[洛杉矶国际机场](LAX.md)列出地理数据、航站区和实际照片来源。三座新增机场沿用 OurAirports 跑道数据、开放街图和美国国家地图的实拍影像。海岸水陆边界来自同一版美国人口普查局县界与水域数据。圣巴巴拉等机场的跑道范围按铺装面处理，避免县级水域多边形覆盖近岸跑道。
+- 湿跑道模型参照美国联邦航空管理局的[起飞安全资料](https://www.faa.gov/sites/faa.gov/files/takeoff_safety.pdf#page=24)和[着陆性能通告](https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_91-79B_FAA.pdf#page=26)，区分气动阻力、轮刹和反推。程序根据机轮正压力、地速、转向与制动需求限制轮胎合力。干湿两组摩擦系数为游戏调校值。切换天气时路面立刻随预设改变，不模拟积水深度、水漂临界速度或自然干燥。
+- 录像来自本地引擎。自动化测试通过正常游戏控制制造进近俯冲，逐帧录制撞水回放和倒回重飞的画面。视频为无声演示，不是现场影像。简单刚体姿态和水花、尘雾、火星仅用于说明碰撞位置和方向，不能判断真实事故后果。

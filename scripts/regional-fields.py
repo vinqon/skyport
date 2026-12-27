@@ -23,6 +23,9 @@ fields = [
     ("KFAT", "弗雷斯诺", "11L", 101, 986, 230, ""),
     ("KSBP", "圣路易斯奥比斯波", "11", 57, 687, -74, ""),
     ("KSMX", "圣玛丽亚", "12", 73, 945, -142, ""),
+    ("KSBA", "圣巴巴拉", "07", 3, 887, 115, ""),
+    ("KLAX", "洛杉矶", "25L", 38, 1595, 950, ""),
+    ("KLGB", "长滩", "30", 13, 1210, -25, ""),
 ]
 
 
@@ -61,6 +64,65 @@ fields = fields + [
 
 
 def get_xml(code):
+    if code in ("KLAX", "KLGB", "KSBA"):
+        import xml.etree.ElementTree as ET
+        import urllib.request, urllib.error, time
+
+        path = pathlib.Path(f"cache/fields-{code}.osm")
+        if not path.exists():
+            dest = ET.Element("osm", version="0.6")
+            nodes, ways = {}, {}
+
+            def part(x, z, X, Z, depth=0):
+                url = f"https://api.openstreetmap.org/api/0.6/map?bbox={x:.6f},{z:.6f},{X:.6f},{Z:.6f}"
+                for retry in range(3):
+                    try:
+                        with urllib.request.urlopen(
+                            urllib.request.Request(
+                                url,
+                                headers={
+                                    "User-Agent": "Skyport/0.1 local flight scenery"
+                                },
+                            ),
+                            timeout=45,
+                        ) as res:
+                            data = res.read()
+                        break
+                    except urllib.error.HTTPError as e:
+                        if e.code == 400 and depth < 4:
+                            if X - x > Z - z:
+                                mid = (x + X) / 2
+                                part(x, z, mid, Z, depth + 1)
+                                part(mid, z, X, Z, depth + 1)
+                            else:
+                                mid = (z + Z) / 2
+                                part(x, z, X, mid, depth + 1)
+                                part(x, mid, X, Z, depth + 1)
+                            return
+                        if e.code in [403, 429] or retry == 2:
+                            raise
+                        time.sleep(2**retry)
+                    except OSError:
+                        if retry == 2:
+                            raise
+                        time.sleep(2**retry)
+                for elem in ET.fromstring(data):
+                    if elem.tag == "node":
+                        nodes[elem.get("id")] = elem
+                    if elem.tag == "way":
+                        ways[elem.get("id")] = elem
+
+            part(
+                *{
+                    "KLAX": (-118.4402, 33.928, -118.377, 33.9565),
+                    "KLGB": (-118.167, 33.803, -118.134, 33.831),
+                    "KSBA": (-119.859, 34.416, -119.83, 34.435),
+                }[code]
+            )
+            dest.extend(nodes.values())
+            dest.extend(ways.values())
+            ET.ElementTree(dest).write(path, encoding="utf-8")
+        return path
     if code == "KRNO":
         # Two adjoining extracts stay below the map API's count limit.
         import xml.etree.ElementTree as ET
@@ -137,6 +199,8 @@ def plan(field):
 
     def local(q):
         a, b = rel(q)
+        if code == "KLAX":
+            return -310 < a < length + 1460 and -398 < b < 2240
         if code == "KOAK":
             return -400 < a < length + 1140 and -170 < b < 2300
         return -330 < a < length + 330 and abs(b - off) < w + 60

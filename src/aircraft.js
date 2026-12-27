@@ -1752,7 +1752,7 @@ export function aircraft(parent, a, simple = false) {
         else if (!wasGround)
           running = Math.max(0, running - dt * (gearPos < 0.968 ? 35 : 4.5));
         wasGround = f.ground;
-        wheelTurn += running * dt;
+        if(f.replay&&f.landed)wheelTurn=f.landed.roll;else wheelTurn += running * dt;
       } else {
         lastTick = wheelTurn = running = 0;
         wasGround = false;

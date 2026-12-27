@@ -1,3 +1,9 @@
+import { impactSequence } from "./impact.js";
+import { recover } from "./flight.js";
+let impact;
+import { landingCamera } from "./landing-camera.js";
+import { wheelSpray } from "./wheel-spray.js";
+let replay, spray, beforeReplay;
 import { puddles } from "./puddles.js";
 import { createRain } from "./rain.js";
 let rain;
@@ -176,6 +182,9 @@ function changeView(n) {
   render.shadowMap.needsUpdate = true;
 }
 function position(i, start = false) {
+  impact.reset();
+  replay.reset();
+  spray(null);
   document.body.classList.remove("combiner");
   $("view").hidden = true;
   expanded = false;
@@ -243,6 +252,83 @@ function cityFlight(site = "city") {
   changeView(1);
   notify(label + "　·　已保持平飞，按 A 或 D 接管", 2.6);
 }
+function quickStart(airborne = false) {
+  const a =
+    flight?.a ||
+    near ||
+    fleet.reduce((best, a) =>
+      Math.hypot(player.x - a.x, player.z - a.z) <
+      Math.hypot(player.x - best.x, player.z - best.z)
+        ? a
+        : best,
+    );
+  show("");
+  cleanView = false;
+  $("hud").hidden = $("layer").hidden = false;
+  board(a, "runway");
+  if (!airborne) return;
+  const f = flight,
+    r = destinations[0];
+  const [x, z] = r.at(r.len + 3650);
+  Object.assign(f, {
+    x,
+    z,
+    y: 1150,
+    agl: 1150 - height(x, z),
+    speed: 136,
+    ias: 128,
+    pitch: 0.054,
+    flaps: 0,
+    flapPos: 0,
+    gear: false,
+    gearPos: 0,
+    ground: false,
+    airtime: 55,
+    power: 0.42,
+    throttle: 0.42,
+  });
+  f.systems.landingLight = false;
+  engage(f, "hold");
+  nav = null;
+  changeView(1);
+  notify("已在湾区上空　·　方向键接管，空格辅助改平　·　1 驾驶舱", 5);
+}
+function watchImpact() {
+  show("");
+  key.clear();
+  releasePointer();
+  rate = 1;
+  acc = 0;
+  $("layer").hidden = $("hud").hidden = true;
+  showArrows(null, false);
+  spray(null);
+  impact.start(flight);
+}
+function reportImpact() {
+  impact.finish();
+  cleanView = false;
+  $("layer").hidden = $("hud").hidden = false;
+  $("quickStart").hidden = true;
+  show("crash");
+}
+function rewind() {
+  const reset = impact.restore();
+  if (!reset) return;
+  flight = reset;
+  show("");
+  replay.reset();
+  rate = 1;
+  acc = 0;
+  cleanView = false;
+  $("layer").hidden = $("hud").hidden = false;
+  changeView(1);
+  if (
+    !flight.ground &&
+    (flight.stall || flight.vs < -12 || Math.abs(flight.bank) > 0.8)
+  )
+    recover(flight);
+  notify("已回到撞击前　·　方向键接管，空格辅助改平", 4);
+}
 function beginTour() {
   if (
     !flight.systems.bus ||
@@ -252,7 +338,7 @@ function beginTour() {
     Math.abs(nav.t) > 5 ||
     nav.sRunway > 600
   ) {
-    notify("先从机位滑到 28R，沿中心线对正，再按 T 开始环飞", 4);
+    notify("先从机位滑到 28R，或按 Enter 直接上跑道，再按 T 自动起飞", 4);
     return;
   }
   flight.departure = destinations[0];
@@ -266,9 +352,12 @@ function beginTour() {
   );
 }
 function board(a, mode = "stand", cold = false) {
+  impact.reset();
+  replay.reset();
+  spray(null);
   render.shadowMap.needsUpdate = true;
 
-  flight = create(a, mode === "stand" ? destinations[0] : destination, mode);
+  flight = create(a, mode === "final" ? destination : destinations[0], mode);
   flight.r = destination;
   acc = 0;
   key.clear();
@@ -284,6 +373,15 @@ function board(a, mode = "stand", cold = false) {
   planes[a.i].stairs.visible = false;
   camera.fov = 65;
   camera.updateProjectionMatrix();
+  if (mode === "runway") {
+    flight.park = false;
+    flight.departure = destinations[0];
+    nav = guide(flight, routes[a.i]);
+    flight.systems.landingLight = true;
+    notice = 0;
+    $("toast").hidden = true;
+    return;
+  }
   if (mode === "city") return;
   if (mode === "stand" && cold) {
     Object.assign(flight.systems, {
@@ -388,7 +486,7 @@ function fly(dt) {
       f.systems.stickX,
     thrust: held("KeyW") - held("KeyS"),
     yaw: held("KeyE") - held("KeyQ"),
-    brake: held("Space") || heldControl?.id === "brake",
+    brake: f.ground && (held("Space") || heldControl?.id === "brake"),
     reverse: held("KeyX"),
   };
   if (
@@ -400,14 +498,16 @@ function fly(dt) {
     rate = 1;
     notify("已切换到手动驾驶", 1.5);
   }
+  f.wet = weather.value === 3;
   acc += dt * rate;
   while (acc >= 1 / 90) {
     step(f, f.tour ? tourPilot(f) : u, 1 / 90, env);
+    impact.remember(f);
+    replay.capture(f, weather.value);
     acc -= 1 / 90;
     if (f.crash) {
-      show("crash");
-      acc = 0;
-      break;
+      watchImpact();
+      return;
     }
   }
   nav = f.ground && !f.landed ? guide(f, routes[a.i]) : null;
@@ -439,12 +539,8 @@ function fly(dt) {
   }
   f.fanAngle =
     ((f.fanAngle || 0) + dt * rate * (5 + f.power * 31)) % (Math.PI * 2);
-  p.configure(f.gearPos, f.flapPos, f.fanAngle, f);
-  p.g.rotation.set(f.pitch, -f.h, -f.bank, "YXZ");
-  const q = p.g.quaternion;
-  p.g.position.set(f.x, f.y, f.z);
-  const pivot = V(0, a.deck, 0);
-  p.g.position.add(pivot).sub(pivot.applyQuaternion(q));
+  positionJet(p, f);
+  spray(f, view !== 0 && view !== 7);
   pose(camera, p, f, view, look, tilt, zoom);
   if (view !== 0)
     camera.position.y = Math.max(
@@ -452,7 +548,48 @@ function fly(dt) {
       height(camera.position.x, camera.position.z) + 0.48,
     );
 }
+function positionJet(p, f) {
+  const a = f.a;
+  p.configure(f.gearPos, f.flapPos, f.fanAngle || 0, f);
+  p.g.rotation.set(f.pitch, -f.h, -f.bank, "YXZ");
+  const q = p.g.quaternion;
+  p.g.position.set(f.x, f.y, f.z);
+  const pivot = V(0, a.deck, 0);
+  p.g.position.add(pivot).sub(pivot.applyQuaternion(q));
+  // During rotation the main bogies stay on the pavement while the nose rises.
+  if (f.gearPos > 0.98 && f.pitch > 0) {
+    const bogie = a.len * (a.i === 4 ? 0.116 : 0.066) + (a.i >= 2 ? 0.77 : 0);
+    p.g.position.y += Math.max(
+      0,
+      bogie * Math.sin(f.pitch) - a.deck * (1 - Math.cos(f.pitch)),
+    );
+  }
+}
 function action(code) {
+  if (impact?.active) {
+    if (code === "Space") impact.pause();
+    if (code === "Escape") reportImpact();
+    if (code === "KeyR") watchImpact();
+    if (code === "Backspace") rewind();
+    return;
+  }
+  if (panel === "crash") {
+    if (code === "KeyR") watchImpact();
+    if (code === "Backspace") rewind();
+    if (code === "Enter") quickStart();
+    return;
+  }
+  if (replay?.key(code)) return;
+  if (
+    !panel &&
+    !visits?.active &&
+    code === "KeyR" &&
+    flight?.landed &&
+    flight.park
+  ) {
+    replay.open();
+    return;
+  }
   if (code === "KeyK" && !panel) {
     weather.value = (weather.value + 1) % conditions.length;
     $("clouds").lastElementChild.textContent = conditions[weather.value];
@@ -498,11 +635,28 @@ function action(code) {
     return;
   }
   const f = flight;
+  if (
+    code === "Enter" &&
+    (!f ||
+      (f.ground &&
+        !f.landed &&
+        (!nav?.onStrip || held("ShiftLeft") || held("ShiftRight"))))
+  ) {
+    quickStart(held("ShiftLeft") || held("ShiftRight"));
+    return;
+  }
   if (!f) {
     if (/^Digit[1-5]$/.test(code)) position(+code.slice(-1) - 1);
     if (code === "KeyE" && near) board(near);
     return;
   }
+  if (code === "Space" && !f.ground) {
+    rate = 1;
+    recover(f);
+    notify("正在辅助改平　·　方向键可随时接管", 2);
+    return;
+  }
+  if (code === "KeyH" || code === "KeyP") f.recovering = false;
   if (f.tour && ["KeyH", "KeyP", "KeyF", "KeyG", "KeyB"].includes(code)) {
     f.tour = false;
     engage(f, "");
@@ -878,7 +1032,7 @@ function drawFlight(f) {
   )
     line +=
       destination === destinations[0]
-        ? "　·　T 环飞"
+        ? "　·　T 自动起飞环飞"
         : "　·　T 飞往" + fieldNames[destination.code];
   if (f.tour && !f.landed && f.autopilot !== "app")
     line =
@@ -906,6 +1060,18 @@ function drawFlight(f) {
   if (!f.ground && f.flaps > 0 && v > [0, 238, 215, 185][f.flaps] && !f.stall)
     line = "襟翼超速　·　按 F 循环至 0";
   if (!f.ground && f.mach > a.mmo) line = "超速　·　按 S 减小推力";
+  if (f.landed && !f.park) {
+    line =
+      (f.wet ? "湿跑道" : "干跑道") +
+      "　·　" +
+      (f.gripLimited ? "抓地力受限" : f.brake ? "制动中" : "空格刹车") +
+      "　·　滑跑 " +
+      Math.round(f.landed.roll) +
+      " m　·　剩余 " +
+      Math.round(f.landed.remaining) +
+      " m";
+  }
+  if (f.wet && !f.ground && f.autopilot === "app") line += "　·　湿跑道";
   if (f.landed && f.park)
     line =
       fieldNames[f.landed.runway.code] +
@@ -915,7 +1081,23 @@ function drawFlight(f) {
       (f.distance / 1000).toFixed(1) +
       " 公里　·　接地 " +
       f.landed.vs.toFixed(2) +
-      " m/s　·　J 返回机坪";
+      " m/s　·　" +
+      (f.landed.wet ? "湿" : "干") +
+      "地滑跑 " +
+      Math.round(f.landed.roll) +
+      " m　·　J 返回机坪";
+  if (f.landed?.outside)
+    line = f.park
+      ? "场外停稳　·　J 返回机坪"
+      : "驶离跑道　·　空格刹车，避开障碍物";
+  if (f.ground && !f.landed && f.offPavement > 12)
+    line = "驶离铺装道面　·　减速转回滑行道";
+  if (f.warning)
+    line = f.ground ? f.warning : f.warning + "　·　空格辅助改平，或手动调整";
+  if (f.recovering)
+    line =
+      "辅助改平中　·　" +
+      (f.stall ? "降低迎角，恢复空速" : "扶正机翼，稳定高度");
   $("flight").textContent = (rate !== 1 ? "×" + rate + "　" : "") + line;
   if (f.park && f.ground && !f.systems.bus)
     $("flight").textContent = "无供电　·　按 0 查看顶板，接通 BATTERY";
@@ -1030,6 +1212,8 @@ function show(name) {
         ["[", "查看侧窗平板或参考卡"],
         ["Z", "暂停并近看飞机，步行时可用 1 至 5 切换机型"],
         ["K", "切换晴空、散云、多云和阵雨，雨刷可在面板开启"],
+        ["Enter", "跳过滑行，直接上跑道"],
+        ["Shift + Enter", "地面出发时直接进入空中"],
         ["T", "对正 28R 后飞往所选机场"],
         ["B", "停机刹车开关"],
         ["空格 / X", "刹车 / 反推"],
@@ -1037,6 +1221,7 @@ function show(name) {
         ["M / Esc", "选目的地或观景点 / 暂停与重置"],
       ]) +
       controls("驾驶与飞行辅助", [
+        ["空格", "空中辅助改平，地面刹车"],
         ["W / S", "增加 / 减少推力"],
         ["↓ / ↑", "抬头 / 低头"],
         ["A / D", "地面转向，空中左右倾斜"],
@@ -1056,7 +1241,7 @@ function show(name) {
   } else if (name === "crash") {
     const b = f.crash;
     html =
-      title("FLIGHT REPORT", "飞行结束 · " + b.reason) +
+      title("IMPACT   /   REPLAY", "撞击回顾 · " + b.reason) +
       "<p>" +
       f.a.name +
       "　空速 " +
@@ -1069,7 +1254,7 @@ function show(name) {
       b.energy.toFixed(0) +
       " 兆焦耳，其中垂直方向约为 " +
       b.normalEnergy.toFixed(1) +
-      " 兆焦耳。撞击后停止模拟，不计算机身解体过程。</p>";
+      " 兆焦耳。回放使用撞击前的飞行记录，后续滑移、水花和烟尘为模拟效果。</p>";
   } else
     html =
       title("SKYPORT   /   PAUSED", "已暂停") +
@@ -1087,8 +1272,14 @@ function show(name) {
       (name === "pause"
         ? button("resume", "继续", true) + button("help", "操作说明")
         : "") +
+      (name === "crash"
+        ? (impact.canRestore ? button("undo", "倒回重飞", true) : "") +
+          button("impact", "重看撞击")
+        : "") +
+      button("runway", "直接上跑道") +
+      button("airStart", "立即飞行") +
       (f
-        ? button("stand", "回到机位", name === "crash") +
+        ? button("stand", "回到机位") +
           button("cold", "冷舱练习") +
           button("final", "降落练习") +
           button("walk", "返回机坪")
@@ -1116,6 +1307,9 @@ function chooseAirport(i) {
 $("content").onclick = (e) => {
   const a = e.target.closest("button")?.dataset.action;
   if (!a) return;
+  if (a === "undo") return rewind();
+  if (a === "impact") return watchImpact();
+  if (a === "runway" || a === "airStart") return quickStart(a === "airStart");
   if (a.startsWith("dest")) return chooseAirport(+a.slice(4));
   if (["closer", "further", "fit", "allFields"].includes(a))
     return chartState.command(a);
@@ -1138,7 +1332,8 @@ $("view").onclick = () => action("KeyC");
 game.addEventListener(
   "wheel",
   (e) => {
-    if (!flight || panel || visits.active) return;
+    if (!flight || panel || visits.active || replay.active || impact.active)
+      return;
     e.preventDefault();
     const id = hitControl(e);
     if (id && isDial(id)) {
@@ -1168,11 +1363,18 @@ $("map").onclick = () => show("map");
 $("close").onclick = () => show("");
 addEventListener("blur", () => {
   key.clear();
-  if (!panel && flight && !visits.active) show("pause");
+  if (!panel && flight && !visits.active && !replay.active && !impact.active)
+    show("pause");
 });
 addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault();
+  if (
+    e.code === "Space" ||
+    e.code === "Enter" ||
+    e.code === "Backspace" ||
+    e.code.startsWith("Arrow")
+  )
+    e.preventDefault();
   if (e.repeat) return;
   key.add(e.code);
   action(e.code);
@@ -1261,7 +1463,7 @@ function releasePointer() {
 }
 game.oncontextmenu = (e) => e.preventDefault();
 game.onpointerdown = (e) => {
-  if (visits.active) return;
+  if (visits.active || replay.active || impact.active) return;
   if (panel) return;
   const id = hitControl(e);
   game.setPointerCapture(e.pointerId);
@@ -1283,7 +1485,7 @@ game.onpointerdown = (e) => {
 };
 game.onpointerup = game.onpointercancel = releasePointer;
 game.onpointermove = (e) => {
-  if (visits.active) return;
+  if (visits.active || replay.active || impact.active) return;
   if (heldControl && flight) {
     const { id, x, y, step } = heldControl;
     if (id === "tiller") {
@@ -1339,7 +1541,8 @@ function frame(now) {
         : 0,
       power = (flight?.power || 0) * engines,
       t = audio.currentTime,
-      active = audioOn && !panel && !visits.active;
+      active =
+        audioOn && !panel && !visits.active && !replay.active && !impact.active;
     volume.gain.setTargetAtTime(
       active && flight ? 0.025 * engines + power * 0.038 : 0,
       t,
@@ -1354,7 +1557,35 @@ function frame(now) {
     );
     wind.frequency.setTargetAtTime(490 + power * 850, t, 0.18);
   }
-  if (visits.active) {
+  if (impact.active) {
+    const sample = impact.advance(dt);
+    const target = planes[sample.a.i];
+    target.g.visible = true;
+    positionJet(target, sample);
+    sun.target.position.set(sample.x, sample.y, sample.z);
+    sun.position.copy(sun.target.position).add(V(285, 280, 210));
+    render.shadowMap.needsUpdate = true;
+    rain.light(camera, sample.simTime);
+    updateSky(camera, sample.simTime, sample);
+    render.render(scene, camera);
+    rain.draw(camera, sample, false, 0, 0, sample.simTime);
+    if (!impact.active) reportImpact();
+  } else if (replay.active) {
+    const sample = replay.advance(dt);
+    const target = planes[sample.a.i];
+    weather.value = sample.condition;
+    target.g.visible = true;
+    positionJet(target, sample);
+    spray(sample);
+    replay.pose(sample);
+    sun.target.position.set(sample.x, sample.y, sample.z);
+    sun.position.copy(sun.target.position).add(V(285, 280, 210));
+    render.shadowMap.needsUpdate = true;
+    rain.light(camera, sample.simTime);
+    updateSky(camera, sample.simTime, sample);
+    render.render(scene, camera);
+    rain.draw(camera, sample, false, 0, 0, sample.simTime);
+  } else if (visits.active) {
     visits.pose();
     rain.light(camera, elapsed);
     updateSky(camera, elapsed);
@@ -1366,6 +1597,26 @@ function frame(now) {
       walk(dt);
       if (flight) fly(0);
     }
+    if (impact.active) {
+      requestAnimationFrame(frame);
+      return;
+    }
+    $("quickStart").classList.toggle("deckStart", !!flight);
+    $("quickStart").hidden =
+      !!flight &&
+      (!flight.ground ||
+        !!flight.landed ||
+        !!flight.tour ||
+        flight.speed > 17 ||
+        expanded ||
+        focus !== 0);
+    $("jumpRunway").hidden = !!nav?.onStrip;
+    $("assistLevel").hidden =
+      !flight ||
+      flight.ground ||
+      !flight.warning ||
+      flight.recovering ||
+      focus !== 0;
     if (notice < elapsed) $("toast").hidden = true;
     rain.light(camera, elapsed);
     updateSky(camera, elapsed, flight);
@@ -1435,6 +1686,39 @@ function init() {
   updateSky = world(scene, render);
 
   planes = airport(scene);
+  impact = impactSequence(scene, camera, height);
+  $("jumpRunway").onclick = () => quickStart();
+  $("jumpAir").onclick = () => quickStart(true);
+  $("assistLevel").onclick = () => action("Space");
+  $("revisitImpact").onclick = watchImpact;
+  $("recoverTime").onclick = rewind;
+  $("finishImpact").onclick = reportImpact;
+  $("filmFrozen").onclick = impact.pause;
+  spray = wheelSpray(scene);
+  replay = landingCamera(
+    camera,
+    () => {
+      releasePointer();
+      key.clear();
+      beforeReplay = {
+        condition: weather.value,
+        layer: $("layer").hidden,
+        hud: $("hud").hidden,
+      };
+      $("layer").hidden = $("hud").hidden = true;
+    },
+    () => {
+      weather.value = beforeReplay.condition;
+      $("layer").hidden = beforeReplay.layer;
+      $("hud").hidden = beforeReplay.hud;
+      key.clear();
+      spray(null);
+      last = performance.now();
+      render.shadowMap.needsUpdate = true;
+      camera.up.set(0, 1, 0);
+    },
+  );
+  $("watchLanding").onclick = () => replay.open();
   rain = createRain(render, scene, sun, puddles(scene, planes, destinations));
   deck = makeDeck();
   showArrows = groundGuide(scene);

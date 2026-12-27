@@ -94,11 +94,12 @@ test("stall drops nose", () => {
   step(f, {}, 1 / 60, env);
   assert.ok(f.stall && f.pitch < before);
 });
-test("overspeed protection and impact detection", () => {
+test("overspeed remains controllable and actual collision is detected", () => {
   const f = create(fleet[0], r, "final");
   f.speed = 270;
   run(f, 2, () => ({}));
-  assert.match(f.crash.reason, /超速/);
+  assert.equal(f.crash, null);
+  assert.ok(f.speed > 0);
   const a = create(fleet[0], r, "final");
   step(a, {}, 1 / 90, { ...env, hit: () => true });
   assert.match(a.crash.reason, /建筑/);

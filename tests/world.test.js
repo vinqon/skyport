@@ -140,7 +140,7 @@ for (const arrival of destinations.slice(1))
       f.tour = true;
       let low = Infinity,
         aboveValley = Infinity;
-      for (let i = 0; i < 90 * 3300; i++) {
+      for (let i = 0; i < 90 * 5550; i++) {
         const u = tourPilot(f);
         step(f, u, 1 / 90, env);
         if (f.x > 232000 && f.x < 252000 && f.z < -5000 && f.z > -19500)

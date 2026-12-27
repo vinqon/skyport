@@ -86,7 +86,7 @@ try {
   await press("m");
   await snap("map");
   assert.equal(errors.length, 0);
-  assert.match(await p.locator("body").innerText(), /湾区航图/);
+  assert.match(await p.locator("body").innerText(), /区域航图/);
   await p.getByText("市区上空", { exact: true }).click();
   await snap("cityExt");
   await press("1");

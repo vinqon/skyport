@@ -233,6 +233,30 @@
         "Morro Rock Morro Bay California",
         "核对岩峰、海堤和沙滩的相对位置。岩体使用约 4.69 米的局部高程网格，岩层、碎石和白浪由游戏生成。",
       ],
+      [
+        "lax",
+        "洛杉矶机场",
+        "LAX Theme Building",
+        "主题大楼四脚拱顶、观景台和塔台。建筑高度和道路为近似值，列车和车辆静止。",
+      ],
+      [
+        "dtla",
+        "洛杉矶市中心",
+        "Downtown Los Angeles",
+        "对照威尔希尔大厦塔冠和美国银行大厦的圆形塔体，低楼、街道和植被有简化。",
+      ],
+      [
+        "hollywood",
+        "好莱坞",
+        "Hollywood Sign Los Angeles",
+        "白色字标沿山坡排列。山地植被和道路基于实拍底图和地图数据。",
+      ],
+      [
+        "griffith",
+        "格里菲斯天文台",
+        "Griffith Observatory Los Angeles",
+        "主穹顶和两翼小穹顶位于山脊上。步道和观景平台经过简化。",
+      ],
     ];
     const $ = (s) => document.querySelector(s),
       nav = $("nav");
@@ -270,6 +294,6 @@
       if (e.key === "ArrowRight") show(current + 1);
       if (e.key === "ArrowLeft") show(current - 1);
     };
-    show(8);
+    show(10);
   </script>
 </html>

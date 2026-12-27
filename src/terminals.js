@@ -1,3 +1,4 @@
+import { buildLax, replaceLaxBlock } from "./lax.js";
 import * as T from "three";
 import { group, slab, box, cyl, bake, rng } from "./mesh.js";
 import { height, obstacle, blocked } from "./world.js";
@@ -100,6 +101,7 @@ export function otherAirports(
       const y = height(x, z),
         main = kind === "terminal",
         hangar = kind === "hangar";
+      if (r.code === "KLAX" && replaceLaxBlock(x, z, kind)) continue;
       if (
         (w * d < 290 && !hangar) ||
         y < 0.5 ||
@@ -178,6 +180,7 @@ export function otherAirports(
         }
     }
     for (const [x, z] of plan.towers) {
+      if (r.code === "KLAX" && replaceLaxBlock(x, z, "tower")) continue;
       const h = r.len > 2300 ? 45 : 24;
       const t = group(blocks, x, r.y, z);
       cyl(t, 0xb6b9b8, 0, h * 0.5, 0, 4.6, 5.3, h, 10);
@@ -192,6 +195,7 @@ export function otherAirports(
       const m = bake(part, false);
       if (m) surfaces.coat(m.material, "FACADE");
     }
+    if (r.code === "KLAX") buildLax(root, surfaces, r, plan, detailZone);
     parked(details, plan, r, models);
   }
 }

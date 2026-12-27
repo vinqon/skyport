@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Skyport · 湾区飞行</title>
+    <title>Skyport · 加州飞行</title>
     <style>
       * {
         box-sizing: border-box;
@@ -753,10 +753,236 @@
           padding: 0 5px;
         }
       }
+
+      #watchLanding {
+        position: absolute;
+        right: 2.5%;
+        bottom: 76px;
+      }
+      #landingFilm {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      #filmHeader {
+        position: absolute;
+        left: 2.5%;
+        right: 2.5%;
+        top: 22px;
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        align-items: center;
+      }
+      #filmHeader div {
+        padding: 12px 16px;
+      }
+      #filmHeading {
+        font:
+          700 13px Menlo,
+          monospace;
+        color: #ffd18a;
+        white-space: pre;
+      }
+      #filmRoll {
+        margin-left: 16px;
+        font-size: 13px;
+      }
+      #filmBar {
+        position: absolute;
+        bottom: 24px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: min(930px, 95%);
+        padding: 13px 17px;
+        border-radius: 14px;
+      }
+      #filmBar .row {
+        flex-wrap: wrap;
+        gap: 7px;
+      }
+      #filmBar button {
+        height: 32px;
+        font-size: 13px;
+        padding: 0 11px;
+      }
+      #filmBar button[aria-pressed="true"] {
+        background: #ffd18a;
+        color: #112030;
+      }
+      #filmData {
+        margin-left: auto;
+        font:
+          13px Menlo,
+          monospace;
+      }
+      #filmTrack {
+        height: 20px;
+        display: flex;
+        align-items: center;
+        position: relative;
+        margin: 0 6px 9px;
+      }
+      #scrub {
+        accent-color: #ffbd60;
+        pointer-events: auto;
+        margin: 0;
+        width: 100%;
+        cursor: ew-resize;
+      }
+      #marker {
+        height: 18px;
+        position: absolute;
+        border-left: 2px solid #9cf4ef;
+        pointer-events: none;
+      }
+      @media (max-width: 790px) {
+        #filmRoll {
+          display: block;
+          margin: 6px 0 0;
+          font-size: 11px;
+        }
+        #filmBar button {
+          font-size: 11px;
+          padding: 0 6px;
+        }
+        #filmData {
+          margin-left: 0;
+        }
+      }
+
+      #quickStart {
+        position: absolute;
+        bottom: 81px;
+        right: 2.5%;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 7px;
+      }
+      #quickStart button {
+        height: 42px;
+        justify-content: space-between;
+        min-width: 150px;
+        gap: 15px;
+        font-size: 14px;
+      }
+      #quickStart .gold small {
+        color: #402814;
+        opacity: 1;
+      }
+      #quickStart .gold small {
+        color: #392407;
+        opacity: 1;
+      }
+      #quickStart small {
+        opacity: 0.77;
+        font-size: 11px;
+      }
+      body.focused #quickStart {
+        display: none;
+      }
+      #impactBar {
+        position: absolute;
+        bottom: 30px;
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 10px 13px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        max-width: 95vw;
+        pointer-events: auto;
+      }
+      #impactBar strong {
+        color: #ffc986;
+        font-size: 15px;
+        white-space: nowrap;
+        padding: 0 14px;
+      }
+      #impactBar button {
+        padding: 0 12px;
+      }
+      @media (max-width: 780px) {
+        #impactBar {
+          flex-wrap: wrap;
+          width: 94vw;
+        }
+        #quickStart button {
+          min-width: 121px;
+          height: 36px;
+        }
+        #quickStart small {
+          display: none;
+        }
+      }
+      #quickStart.deckStart {
+        top: 133px;
+        bottom: auto;
+        right: auto;
+        left: 50%;
+        transform: translateX(-50%);
+        flex-direction: row;
+      }
+      #quickStart.deckStart button {
+        height: 34px;
+        min-width: 120px;
+        font-size: 13px;
+      }
+      #layer:has(#quickStart.deckStart:not([hidden])) #toast {
+        top: max(177px, 23%);
+      }
+      @media (max-height: 640px) {
+        #quickStart.deckStart {
+          top: 113px;
+        }
+        #quickStart.deckStart button {
+          height: 28px;
+        }
+      }
+      #assistLevel {
+        position: absolute;
+        top: 133px;
+        left: 50%;
+        transform: translateX(-50%);
+      }
+      @media (min-width: 921px) {
+        .atlas .fields {
+          gap: 2px;
+          grid-template-rows: auto repeat(var(--fields), 20px);
+        }
+        .atlas button.field {
+          padding: 0 8px;
+          font-size: 12px;
+          grid-template-columns: 45px 1fr 88px;
+        }
+        .atlas .fields b {
+          font-size: 12px;
+        }
+        .atlas article {
+          padding: 16px 24px;
+        }
+        .atlas .locations {
+          gap: 4px;
+          margin: 5px 0;
+        }
+        .atlas .locations button {
+          height: 27px;
+          padding: 0 7px;
+        }
+        .atlas .infoBar {
+          padding-top: 8px;
+          margin-top: 8px;
+        }
+        .atlas h1 {
+          margin: 4px 0 8px;
+        }
+      }
     </style>
   </head>
   <body>
-    <div id="splash"><strong>SKYPORT</strong>正在装载旧金山湾区</div>
+    <div id="splash"><strong>SKYPORT</strong>正在装载加州飞行世界</div>
     <canvas id="game"></canvas><canvas id="hud"></canvas>
     <div id="layer">
       <header>
@@ -827,8 +1053,59 @@
         ><span><kbd>Shift</kbd><b>快跑</b></span
         ><span>拖动鼠标环视</span><span><kbd>1–5</kbd><b>前往机位</b></span>
       </div>
+      <button class="gold" id="assistLevel" hidden>辅助改平　空格</button>
+      <div id="quickStart">
+        <button
+          id="jumpRunway"
+          class="gold"
+          title="保留所选机型和目的地，直接到 28R 跑道"
+        >
+          <span>直接上跑道</span><small>Enter</small>
+        </button>
+        <button id="jumpAir" title="从机坪或机位直接进入空中">
+          <span>立即飞行</span><small>空中开局</small>
+        </button>
+      </div>
+      <button id="watchLanding" hidden class="gold">R　着陆回放</button>
       <div id="fleet"><b>北停机坪</b>5 架客机可登机</div>
     </div>
+    <div class="glass" id="impactBar" hidden>
+      <strong id="collisionState">撞击回放</strong
+      ><button id="filmFrozen">暂停</button
+      ><button id="revisitImpact">重播</button
+      ><button id="recoverTime" class="gold">倒回重飞</button
+      ><button id="finishImpact">跳过　Esc</button>
+    </div>
+    <section id="landingFilm" hidden>
+      <div id="filmHeader">
+        <div class="glass">
+          <b id="filmHeading"></b><span id="filmRoll"></span>
+        </div>
+        <button id="filmClose">退出回放　Esc</button>
+      </div>
+      <div class="glass" id="filmBar">
+        <div id="filmTrack">
+          <input
+            type="range"
+            id="scrub"
+            aria-label="着陆回放时间"
+            min="0"
+            max="10"
+            step="0.01"
+          /><i id="marker"></i>
+        </div>
+        <div class="row">
+          <button class="gold" id="filmPlay">暂停</button
+          ><button id="filmRate">1×</button
+          ><button id="filmTouch">接地瞬间</button>
+          <button data-camera="0">跑道边</button
+          ><button data-camera="1">跟随</button
+          ><button data-camera="2">主轮</button
+          ><button data-camera="3">俯视</button>
+          <span id="filmData"></span>
+        </div>
+      </div>
+    </section>
     <div id="visits" hidden>
       <div class="siteTop glass">
         <small id="siteIndex"></small><b id="siteLabel"></b

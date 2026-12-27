@@ -1,3 +1,11 @@
+import { districts } from "./angeles-streets.js";
+import {
+  angelesHighlights,
+  specialSite,
+  urbanMaterial,
+} from "./angeles-towers.js";
+import urban from "../data/angeles-urban.bin";
+import ventura from "../data/angeles-county.bin";
 import { coastLandmarks } from "./coast-landmarks.js";
 import coastal from "../data/coast-towns.bin";
 import { cascades, diamond } from "./yosemite-sites.js";
@@ -57,10 +65,11 @@ function townMaterial() {
   return m;
 }
 function blocks(scene, height, obstacle, raw) {
+  const southern = raw === urban || raw === ventura;
   const data = unzlibSync(Uint8Array.from(atob(raw), (x) => x.charCodeAt(0)));
   const reader = new DataView(data.buffer, data.byteOffset, data.length);
   const cube = new T.BoxGeometry(),
-    material = townMaterial(),
+    material = southern ? urbanMaterial() : townMaterial(),
     matrix = new T.Matrix4(),
     swatch = new T.Color(),
     random = rng(675);
@@ -71,8 +80,9 @@ function blocks(scene, height, obstacle, raw) {
   for (let off = 0; off < data.length;) {
     const ix = data[off],
       iz = data[off + 1],
-      baseX = (raw === coastal ? 30000 : 98000) + 4000 * ix,
-      baseZ = (raw === coastal ? 120000 : -234000) + 4000 * iz;
+      baseX = (southern ? 180000 : raw === coastal ? 30000 : 98000) + 4000 * ix,
+      baseZ =
+        (southern ? 280000 : raw === coastal ? 120000 : -234000) + 4000 * iz;
     let end = off + 10;
     while (end < data.length && data[end] === ix && data[end + 1] === iz)
       end += 10;
@@ -81,6 +91,7 @@ function blocks(scene, height, obstacle, raw) {
     for (; off < end; off += 10) {
       const x = baseX + reader.getUint16(off + 2, true),
         z = baseZ + reader.getUint16(off + 4, true);
+      if (southern && specialSite(x, z)) continue;
       if (!clear(x, z) || Math.hypot(x - 228101, z - 98569) < 114) continue;
       const h = data[off + 8],
         w = data[off + 6],
@@ -172,9 +183,13 @@ export function towns(scene, height, obstacle) {
   blocks(scene, height, obstacle, raw);
   blocks(scene, height, obstacle, additional);
   blocks(scene, height, obstacle, coastal);
+  blocks(scene, height, obstacle, urban);
+  blocks(scene, height, obstacle, ventura);
   center(scene, height, obstacle, places, true);
   center(scene, height, obstacle, fresno, false);
   cascades(scene, height);
   diamond(scene, height, obstacle);
   coastLandmarks(scene, height, obstacle);
+  angelesHighlights(scene, height, obstacle);
+  districts(scene, height, obstacle, clear);
 }

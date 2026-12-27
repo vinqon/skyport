@@ -61,10 +61,13 @@ if __name__ == "__main__":
                 "KFAT",
                 "KSBP",
                 "KSMX",
+                "KSBA",
+                "KLAX",
+                "KLGB",
             ):
                 continue
             L = 15
-            r = 2320 if name == "KSMF" else 1930
+            r = 2870 if name == "KLAX" else 2320 if name == "KSMF" else 1930
             x0, y0 = tile(x - r, z - r, L)
             x1, y1 = tile(x + r, z + r, L)
             ids = [(L, i, j) for j in range(y0, y1 + 1) for i in range(x0, x1 + 1)]

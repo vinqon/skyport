@@ -32,7 +32,7 @@ westCounties = (
     ["06" + id for id in counties]
     + [
         "06" + id
-        for id in "003 035 057 063 091 109 051 043 019 027 031 039 107 029 079 083 111".split()
+        for id in "003 035 057 063 091 109 051 043 019 027 031 039 107 029 079 083 111 037 059 065 071 073".split()
     ]
     + ["32" + id for id in "001 005 019 029 031 510 027".split()]
 )
@@ -87,6 +87,16 @@ pacific_regions = [
 ]
 
 
+socal_regions = [
+    [147000, 295000, 96, 0, 0, 3072, 2420],
+    [220000, 352200, 7, 3072, 0, 1024, 740],
+    [262000, 365000, 25, 3072, 740, 1024, 920],
+    [312000, 385000, 22, 3072, 1660, 1024, 750],
+    [331000, 393100, 11, 0, 2420, 2100, 1676],
+    [351000, 410000, 15, 2100, 2420, 1996, 1676],
+]
+
+
 def contours(item):
     a = np.array(item.points)
     a[:, 0] = (a[:, 0] + 122.375) * 88250
@@ -128,6 +138,7 @@ def raster():
     render(land, water, mountain_regions, "mountain", lake)
     render(land, water, southern_regions, "southern", [])
     render(land, water, pacific_regions, "pacific", [])
+    render(land, water, socal_regions, "socal", [])
 
 
 def render(land, water, zones, stem, lake):
@@ -149,6 +160,29 @@ def render(land, water, zones, stem, lake):
         draw = ImageDraw.Draw(mask)
         fill(draw, land, 255)
         fill(draw, water, 0)
+        # Airfield pavement takes precedence over the county-scale water
+        # boundary, in particular the lagoon beside the Santa Barbara runway.
+        if stem == "socal":
+            import json
+
+            for airport in json.loads(Path("data/fields.json").read_text()):
+                for _, width, (_, x, z), (_, a, b) in airport["runways"]:
+                    if (
+                        max(x, a) < X
+                        or min(x, a) > X + w * step
+                        or max(z, b) < Z
+                        or min(z, b) > Z + h * step
+                    ):
+                        continue
+                    draw.line(
+                        [
+                            ((x - X) / step, (z - Z) / step),
+                            ((a - X) / step, (b - Z) / step),
+                        ],
+                        255,
+                        int(np.ceil((width + 16) / step)) + 1,
+                    )
+
         # Keep the small craft basin open around the separate 3D pier and
         # breakwater geometry. Outer shoreline from OSM Monterey waterfront.
         if X == 32500:
@@ -179,7 +213,7 @@ def render(land, water, zones, stem, lake):
             round(100 * (1 - np.array(mask).mean() / 255), 1),
             "%",
         )
-    if stem == "pacific":
+    if stem in ("pacific", "socal"):
         from scipy.ndimage import distance_transform_edt
 
         signed = np.zeros_like(result)
@@ -190,7 +224,7 @@ def render(land, water, zones, stem, lake):
             signed[v : v + h, u : u + w] = np.rint(
                 128 + np.clip(np.sign(metres) * np.sqrt(abs(metres)) * 4, -127, 127)
             ).astype("uint8")
-        Path("data/pacific-distance.bin").write_bytes(signed.tobytes())
+        Path(f"data/{stem}-distance.bin").write_bytes(signed.tobytes())
     else:
         Path(f"data/{stem}-mask.bin").write_bytes(np.packbits(result).tobytes())
     import json

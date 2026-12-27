@@ -80,6 +80,38 @@ export const viewsites = [
     "火山岩、近岸白浪和港口",
     48,
   ],
+  [
+    "洛杉矶机场",
+    "LAX Theme Building",
+    [350646, 57, 408077],
+    [350562, 62, 408022],
+    "主题大楼、中央航站区和塔台",
+    52,
+  ],
+  [
+    "洛杉矶市中心",
+    "Downtown Los Angeles",
+    [363013, 388, 396785],
+    [363496, 263, 396192],
+    "摩天楼、办公街区与城市路网",
+    51,
+  ],
+  [
+    "好莱坞",
+    "Hollywood Sign Los Angeles",
+    [357752, 580, 387268],
+    [357708, 490, 386935],
+    "山坡上的白色字标和步道",
+    46,
+  ],
+  [
+    "格里菲斯天文台",
+    "Griffith Observatory Los Angeles",
+    [359930, 525, 389380],
+    [359580, 374, 388692],
+    "山顶穹顶、观景台与引道",
+    38,
+  ],
 ];
 export function createVisits(camera, sun, renderer, enter, leave, inspect) {
   const $ = (id) => document.getElementById(id);

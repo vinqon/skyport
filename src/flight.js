@@ -1,3 +1,4 @@
+import { contactForces, landingRoll } from "./traction.js";
 import { trip } from "./routes.js";
 import { systems, powerStep, syncPanel, resetSelection } from "./avionics.js";
 // SI units. +x east, +z south. True heading clockwise from north.
@@ -202,10 +203,11 @@ export function create(a, r, mode = "stand") {
     pitchRate: 0,
     rollRate: 0,
     stall: false,
-    over: 0,
     autopilot: "",
     landed: null,
     crash: null,
+    recovering: false,
+    warning: "",
     load: 1,
     distance: 0,
     brake: false,
@@ -215,6 +217,9 @@ export function create(a, r, mode = "stand") {
     taxiAssist: stand,
     checked: false,
     offPavement: 0,
+    wet: false,
+    gripLimited: false,
+    wheelBrake: 0,
   };
 }
 const move = (a, b, v) => a + clamp(b - a, -v, v);
@@ -226,6 +231,13 @@ export function engage(f, mode) {
   f.course = f.h;
   f.target = clamp(f.ias, 1.14 * f.a.ref, 155);
   if (mode === "hold") syncPanel(f);
+}
+export function recover(f) {
+  if (f.ground || f.crash) return;
+  engage(f, "");
+  f.tour = false;
+  f.recovering = true;
+  f.systems.spoilers = false;
 }
 export function approachData(f) {
   const [s, t] = f.r.local(f.x, f.z);
@@ -249,9 +261,10 @@ export function step(f, u, dt, env) {
   f.mach = tas / sound;
   const q = 0.5 * rho * tas * tas,
     scale = (q * a.S) / a.m;
-  const fail = (reason) => {
+  const fail = (reason, point) => {
     f.crash = {
       reason,
+      point,
       speed: f.ias * kt,
       vs: f.vs,
       alt: f.y,
@@ -265,6 +278,9 @@ export function step(f, u, dt, env) {
   );
   f.available =
     (rho / 1.225) ** 0.81 * Math.max(0.25, 1 - 0.32 * f.mach) * lapse;
+  if (f.recovering && (ground || u.pitch || u.roll || u.thrust || u.yaw)) {
+    f.recovering = false;
+  }
   const auto = f.autopilot,
     app = auto === "app",
     ag = approachData(f);
@@ -274,12 +290,41 @@ export function step(f, u, dt, env) {
     ground && f.landed && s.autobrake && f.throttle < 0.08;
   f.brake = !!(u.brake || f.park || (ground && app) || automaticBrakes);
   s.brakeHeat = clamp(
-    s.brakeHeat +
-      dt * ((f.brake && ground ? v * 0.18 : 0) - 0.004 * (s.brakeHeat - 24)),
+    s.brakeHeat + dt * (f.wheelBrake * v * 0.058 - 0.004 * (s.brakeHeat - 24)),
     24,
     900,
   );
-  if (!ground && auto) {
+  if (!ground && f.recovering) {
+    // Recovery aid spends altitude if needed. Keep position, speed and
+    // momentum continuous; it cannot undo an impact or teleport to safety.
+    f.rollRate = 0;
+    f.pitchRate = 0;
+    f.bank = move(f.bank, 0, 0.53 * dt);
+    const slow = f.ias < a.ref * 1.17;
+    const excess = f.mach > a.mmo * 0.96 || f.ias * kt > 328;
+    if (excess) {
+      f.gear = false;
+      f.flaps = 0;
+    }
+    f.throttle = slow ? 1 : excess ? 0 : 0.69;
+    const targetLift = g + clamp((slow ? -0.25 : -0.68) * f.vs, -2.4, 3.2);
+    const desired = clamp(
+      (targetLift / Math.max(1, scale) - 0.25 - 0.22 * f.flapPos) / 5.5,
+      -0.08,
+      slow ? 0.155 : 0.171,
+    );
+    f.pitch = move(f.pitch, clamp(gamma + desired, -1.2, 0.42), dt * 0.43);
+    if (
+      !slow &&
+      !excess &&
+      Math.abs(f.bank) < 0.04 &&
+      Math.abs(f.vs) < 1.6 &&
+      Math.abs(f.pitch - gamma) < 0.204
+    ) {
+      f.recovering = false;
+      if (s.bus) engage(f, "hold");
+    }
+  } else if (!ground && auto) {
     let desiredVs = clamp((f.alt - f.y) * 0.15, -9, 9),
       desiredH = f.course,
       desiredSpeed = f.target;
@@ -357,8 +402,6 @@ export function step(f, u, dt, env) {
       f.rollRate = 0;
       const steer = clamp(u.roll || (u.yaw || 0) * 0.23, -1, 1);
       f.steering = move(f.steering, steer, (steer ? 2.25 : 3.75) * dt);
-      const radius = 15 + 0.17 * a.len;
-      f.h += f.steering * Math.min(v / radius, 2.65 / Math.max(1, v)) * dt;
     }
     const command = (u.pitch || 0) * rad * (ground ? 4.6 : 5.2);
     f.pitchRate = move(f.pitchRate, command, dt * 0.39);
@@ -398,9 +441,13 @@ export function step(f, u, dt, env) {
   let cl = clamp(0.25 + 5.5 * alpha + 0.22 * f.flapPos, -1.25, 2.48);
   if (f.stall) {
     cl *= Math.max(0.22, 1 - 3.8 * (Math.abs(alpha) - Math.min(0.265, limit)));
-    f.pitch -= dt * 0.175;
+    // Aerodynamic restoring moment changes sign for negative incidence.
+    f.pitch = clamp(f.pitch - Math.sign(alpha) * dt * 0.211, -1.24, 1.12);
     f.autopilot = "";
+    f.tour = false;
   }
+  const fastGear = f.gearPos * clamp((f.ias * kt - 255) / 85, 0, 1);
+  const fastFlaps = f.flapPos * clamp((f.ias * kt - 211) / 110, 0, 1);
   const cd =
     0.021 +
     (s.spoilers ? 0.079 : 0) +
@@ -408,6 +455,8 @@ export function step(f, u, dt, env) {
     0.019 * f.gearPos +
     0.016 * f.flapPos +
     Math.max(0, f.mach - a.mmo + 0.06) ** 2 * 2 +
+    0.029 * fastGear +
+    0.019 * fastFlaps +
     (f.stall ? 0.28 : 0);
   const thrust =
     ((((u.reverse || s.reverse) && ground && v > 1 ? -0.39 : f.power) * a.T) /
@@ -428,14 +477,13 @@ export function step(f, u, dt, env) {
   f.load = ground ? 1 : lift / g;
   if (ground) {
     const rough = env.rough?.(f.x, f.z);
-    const friction =
-      (automaticBrakes && !u.brake && !f.park
-        ? [0, 1.4, 2.25, 3.45][s.autobrake]
-        : f.brake
-          ? 3.1
-          : 0.16) + (rough ? 1.1 : 0);
+    const tyre = contactForces(f, v, vertical, g, automaticBrakes, u.brake);
+    f.gripLimited = tyre.limited;
+    f.wheelBrake = tyre.brake;
+    f.h += (tyre.turn / Math.max(0.001, v)) * dt;
+    const friction = tyre.rolling + tyre.brake + (rough ? 1.1 : 0);
     f.offPavement = rough ? f.offPavement + v * dt : 0;
-    if (f.offPavement > 26 && v > 19) return fail("高速驶离铺装道面");
+
     if (f.taxiAssist && env.runway) {
       const r = env.runway(f.x, f.z);
       if (
@@ -447,13 +495,18 @@ export function step(f, u, dt, env) {
     }
     f.speed = Math.max(0, v + (acc - friction) * dt);
     if (f.park) f.speed = 0;
-    if (f.pitch > rad * 11.5 && v > 40) return fail("机尾擦地");
+    if (f.pitch > rad * 11.5 && v > 40) {
+      f.pitch = rad * 11.5;
+      f.pitchRate = 0;
+    }
     if (vertical > 0 && v > 40 && !f.landed) {
       f.ground = false;
       f.airtime = 0;
       f.vs = vertical * dt;
     }
   } else {
+    f.gripLimited = false;
+    f.wheelBrake = 0;
     f.airtime += dt;
     f.speed = Math.max(0, v + acc * dt);
     f.vs += vertical * dt;
@@ -462,67 +515,113 @@ export function step(f, u, dt, env) {
   }
   if (!f.park) f.h += dt * (s.spoolLeft - s.spoolRight) * f.power * 0.033;
   if (f.stall) s.athr = false;
-  f.over = Math.max(
-    0,
-    f.over +
-      dt *
-        (f.mach > a.mmo + 0.055 ||
-        f.ias * kt > 390 ||
-        f.load > 3.3 ||
-        f.load < -1.55
-          ? 1
-          : -2),
-  );
-  if (!ground && f.ias * kt > 300 && f.gearPos > 0.94 && f.gear)
-    return fail("起落架超速受损");
-  if (!ground && f.ias * kt > 300 && f.flapPos > 1.8 && f.flaps > 1)
-    return fail("襟翼超速受损");
-  if (f.over > 1.25) return fail("超速或过载，机体结构受损");
+  f.warning = ground
+    ? ""
+    : f.stall
+      ? "失速"
+      : f.load > 3.3 || f.load < -1.55
+        ? "过载"
+        : fastGear > 0.1
+          ? "起落架超速"
+          : fastFlaps > 0.14
+            ? "襟翼超速"
+            : f.mach > a.mmo || f.ias * kt > 360
+              ? "超速"
+              : "";
+  // High-speed drag and the pitch response still apply. Exceedances are
+  // recoverable regardless of duration; only physical impact ends a flight.
+  const px = f.x,
+    pz = f.z;
   f.x += Math.sin(f.h) * f.speed * dt;
   f.z -= Math.cos(f.h) * f.speed * dt;
   f.distance += f.speed * dt;
   f.y += f.vs * dt;
   const floor = env.height(f.x, f.z);
   f.agl = f.y - floor;
-  if (env.hit?.(f)) return fail("撞上建筑物或其他飞机");
+  // Check the forward end during a steep dive before the centre of mass
+  // reaches the surface. This also locates the origin of a splash or skid.
+  if (!f.ground && f.pitch < -0.12 && f.agl < a.len * 0.55) {
+    const reach = a.len * 0.47 * Math.cos(f.pitch);
+    const x = f.x + Math.sin(f.h) * reach,
+      z = f.z - Math.cos(f.h) * reach;
+    const y = env.height(x, z);
+    if (f.y + a.deck + a.len * 0.47 * Math.sin(f.pitch) <= y) {
+      const water = y <= 0 || env.water?.(x, z);
+      return fail(water ? "撞击水面" : "机头触地", { x, y, z });
+    }
+  }
+  if (env.hit?.(f)) {
+    if (ground && v < 12) {
+      f.x = px;
+      f.z = pz;
+      f.speed = 0;
+      f.throttle = f.power = 0;
+      f.park = true;
+      f.tour = false;
+      f.warning = "前方有障碍，已刹停";
+      return;
+    }
+    return fail("撞上建筑物或其他飞机");
+  }
   if (
     Math.abs(f.bank) > 0.04 &&
     f.agl < Math.abs(Math.sin(f.bank)) * a.span * 0.49 - a.deck + 0.4
   )
     return fail("翼尖触地");
-  if (Math.max(Math.abs(f.x), Math.abs(f.z)) > 792000)
-    return fail("已飞出模拟区域");
+  if (!f.ground && Math.max(Math.abs(f.x), Math.abs(f.z)) > 760000)
+    f.warning = "已到地图边缘，请转弯返航";
   if (f.ground || f.y <= floor) {
     if (floor <= 0 || env.water?.(f.x, f.z)) return fail("撞击水面");
-    if (floor > f.y + 1.2) return fail("撞击地形");
+    if (floor > f.y + 1.2 && !ground) return fail("撞击地形");
     if (!f.ground) {
       let runway = env.runway(f.x, f.z);
       if (f.gearPos < 0.98) return fail("起落架未放下锁定");
-      if (!runway) return fail("跑道外撞地");
-      const diff = Math.abs(Math.asin(Math.sin(f.h - runway.h)));
-      if (
-        f.vs < -4.5 ||
-        diff > 0.22 ||
-        Math.abs(f.bank) > 0.115 ||
-        f.pitch < -0.035 ||
-        f.pitch > 0.2
-      )
+      const outside = !runway;
+      if (outside) {
+        const ahead = env.height(
+          f.x + Math.sin(f.h) * 18,
+          f.z - Math.cos(f.h) * 18,
+        );
+        if (f.vs < -4.8 || Math.abs(ahead - floor) > 2.9)
+          return fail("撞击地形");
+        // A controlled off-field landing can roll to a stop. No invented runway.
+        runway = f.r;
+      }
+
+      if (f.vs < -7.1 || f.pitch < -0.14 || f.pitch > 0.32)
         return fail("接地姿态异常或下降过快");
       if (f.airtime > 2) {
-        f.landed = { vs: f.vs, ias: f.ias, runway, hard: f.vs < -2.7 };
+        f.landed = {
+          vs: f.vs,
+          ias: f.ias,
+          runway,
+          hard: f.vs < -2.7,
+          wet: f.wet,
+          outside,
+          distance: f.distance,
+          forward: Math.cos(f.h - runway.h) > 0,
+          deviation: 0,
+          time: f.simTime,
+          roll: 0,
+          remaining: 0,
+          limited: false,
+        };
+        if (app) s.spoilers = true;
+        f.recovering = false;
         f.throttle = 0;
       }
     }
     f.ground = true;
     f.y = floor;
     f.vs = 0;
+    landingRoll(f);
     if (f.landed && f.speed < 0.2 && !f.park && f.brake) {
       f.park = true;
       f.autopilot = "";
       f.tour = false;
     }
-    if (f.landed && f.speed > 26 && !env.runway(f.x, f.z))
-      return fail("冲出跑道");
+    if (f.landed && f.speed > 8 && !env.runway(f.x, f.z))
+      f.landed.outside = true;
   }
 }
 

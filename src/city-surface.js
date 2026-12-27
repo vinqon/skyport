@@ -1,3 +1,4 @@
+import {angelesShader} from "./angeles-imagery.js";
 import { coastShader } from "./coast.js";
 import { valleyShader } from "./yosemite.js";
 import { mountainMapShader } from "./sierra-imagery.js";
@@ -99,15 +100,17 @@ vec3 photo(vec3 previous, sampler2D layer, vec2 uv){
 ${mountainMapShader}
 ${valleyShader}
 ${coastShader}
+${angelesShader}
 vec3 terrain(vec2 p, vec3 normal){
  float n=cloud(p*.0025);
  vec3 c=mix(vec3(.17,.28,.16),vec3(.67,.58,.33),smoothstep(.21,.84,n));
  float light=max(0.,dot(normal,sun));
  c*=.58+.64*light;
- c=photo(c,westPhoto,(p+vec2(95000.,148000.))/286000.);
+ if(angelesMode<.5)c=photo(c,westPhoto,(p+vec2(95000.,148000.))/286000.);
  c=mountainImage(c,p);
  c=inlandPhoto(c,p);
  c=shoreImage(c,p);
+ c=southlandPhoto(c,p);
  if(coastMode<1.5)c=photo(c,valley,(p-vec2(22000.,16000.))/35500.);
  vec2 mapPos=p;
  if(detailZoom>0.){

@@ -1,3 +1,6 @@
+import { angelesPhotos, southernCities } from "./angeles-imagery.js";
+import southGrids from "../data/angeles-grids.json";
+import southRelief from "../data/angeles-relief.bin";
 import { coastalPhotos, coastalCities } from "./coast.js";
 import coastGrids from "../data/coast-grids.json";
 import coastRelief from "../data/coast-relief.bin";
@@ -61,6 +64,15 @@ function unpackCoast() {
       out[(i / 1538) * side + j] = Math.max(-30, y * 2);
     }
   }
+  // Unused columns 1538..3589 in the green channel hold Southern California.
+  const south = parseElevations(southRelief);
+  for (let i = 0; i < south.length; i += 2052) {
+    let h = 0;
+    for (let j = 0; j < 2052; j++) {
+      h += south[i + j];
+      out[(i / 2052) * side + 1538 + j] = Math.max(-30, h * 2);
+    }
+  }
   return out;
 }
 const coastSamples = unpackCoast();
@@ -118,6 +130,24 @@ regions.splice(
       };
     }),
 );
+const southern = [...southGrids]
+  .sort((a, b) => b[3] - a[3])
+  .map(([name, x, z, step, n, m, i, j]) => {
+    const rx = (n - 1) * 0.5 * step,
+      rz = (m - 1) * 0.5 * step;
+    return {
+      name,
+      x: x + rx,
+      z: z + rz,
+      step,
+      rx,
+      rz,
+      a: 1538 + i + (n - 1) * 0.5,
+      b: j + (m - 1) * 0.5,
+      blend: step > 100 ? 10500 : step > 40 ? 1600 : 800,
+      centralCoast: true,
+    };
+  });
 const coastal = [...coastGrids]
   .sort((a, b) => b[3] - a[3])
   .map(([name, x, z, d, n, m, i, j]) => {
@@ -140,6 +170,7 @@ const coastal = [...coastGrids]
 regions.splice(
   regions.findIndex((item) => item.name === "East Bay"),
   0,
+  ...southern,
   ...coastal,
 );
 function at(x, z, samples) {
@@ -212,6 +243,7 @@ export function regionImages(uniforms) {
       tex: loader.load(src),
     })),
     ...tiled.map((item) => ({ ...item })),
+    ...southernCities.map((m) => ({ ...m })),
     ...coastalCities.map((item) => ({ ...item })),
     ...centralLocations.map((item) => ({ ...item })),
     ...mountainLocations.map((item) => ({ ...item })),
@@ -219,6 +251,7 @@ export function regionImages(uniforms) {
   const broad = loader.load(cali);
   broad.anisotropy = 4;
   uniforms.westPhoto = { value: broad };
+  const losAngeles = angelesPhotos(uniforms);
   uniforms.cityDetail = { value: broad };
   uniforms.detailBox = { value: new T.Vector4(-1e7, -1e7, 1, 1) };
   uniforms.detailZoom = { value: 0 };
@@ -227,6 +260,7 @@ export function regionImages(uniforms) {
     mountainMap(camera);
     centralMap(camera);
     coastMap(camera);
+    losAngeles(camera);
     const { x, z } = camera.position;
     let best = 24000,
       next = null;

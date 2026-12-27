@@ -18,7 +18,13 @@ import KMER from "../data/field-KMER.bin";
 import KFAT from "../data/field-KFAT.bin";
 import KSBP from "../data/field-KSBP.bin";
 import KSMX from "../data/field-KSMX.bin";
+import KSBA from "../data/field-KSBA.bin";
+import KLAX from "../data/field-KLAX.bin";
+import KLGB from "../data/field-KLGB.bin";
 const tiles = {
+  KSBA,
+  KLAX,
+  KLGB,
   KSBP,
   KSMX,
   KFAT,

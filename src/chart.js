@@ -6,6 +6,10 @@ import bay from "../data/city-aerial-bay.jpg";
 
 const u = (x, z, y, h, label) => ({ x, z, y, h, label });
 export const points = {
+  dtla: u(362120, 397655, 617, 0.76, "洛杉矶市中心"),
+  hollywood: u(357900, 387952, 694, -0.116, "好莱坞山"),
+  longbeach: u(369600, 431180, 618, 1.27, "长滩港"),
+  barbara: u(228100, 356400, 418, 0.89, "圣巴巴拉海滨"),
   bigsur: u(39750, 136460, 772, 2.69, "大苏尔海岸"),
   bixby: u(41150, 138120, 377, 2.52, "比克斯比桥"),
   morro: u(131800, 251650, 478, 0.55, "莫罗湾"),
@@ -36,7 +40,7 @@ export const points = {
 let background = null;
 const layers = [];
 for (const [url, x, z, l, depth = l] of [
-  [reliefImg, -502000, -317800, 1224000, 729600],
+  [reliefImg, -575000, -340000, 1500000, 900000],
   [bay, -28000, -42000, 88000],
 ]) {
   const img = new Image();
@@ -62,8 +66,8 @@ export function chartMarkup(r, f) {
       360,
   ).padStart(3, "0");
   return `<div class="eyebrow">CALIFORNIA · NEVADA　 /　 ${destinations.length} AIRPORTS</div>
- <h1>湾区航图<span>北加州 · 内华达</span></h1>
- <div class="geoGrid"><div class="mapStage"><canvas width="1440" height="876" id="chart" aria-label="北加州地形与机场，滚轮可缩放，拖动可平移"></canvas>
+ <h1>区域航图<span>加州 · 内华达</span></h1>
+ <div class="geoGrid"><div class="mapStage"><canvas width="1440" height="876" id="chart" aria-label="加州地形与机场，滚轮可缩放，拖动可平移"></canvas>
  <div class="zoomTools"><button data-action="closer" aria-label="放大">＋</button><button data-action="further" aria-label="缩小">−</button><button data-action="fit">航线</button><button data-action="allFields">全区</button></div>
  <div id="coords">拖动平移　·　滚轮缩放　·　点击地图放置观景点</div></div>
  <div class="fields" style="--fields:${destinations.length}"><div>目的机场 <small>跑道 / 长度</small></div>

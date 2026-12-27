@@ -295,7 +295,7 @@ ${aerial}
 ${cloudRead}
 `;
 export function world(scene, renderer) {
-  const noiseTex = new T.DataTexture(pacificPixels(), 4096, 4096, T.RedFormat);
+  const noiseTex = new T.DataTexture(pacificPixels(), 4096, 4096, T.RGFormat);
   noiseTex.wrapS = noiseTex.wrapT = T.RepeatWrapping;
   noiseTex.minFilter = noiseTex.magFilter = T.LinearFilter;
   noiseTex.needsUpdate = true;

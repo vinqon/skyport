@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 import { resolve } from "node:path";
 const source =
-  readFileSync("src/main.js", "utf8").replace(
+  readFileSync("src/main.js", "utf8").replaceAll(
     "requestAnimationFrame(frame);",
     "",
   ) +
@@ -45,7 +45,7 @@ window.stages=()=>{
  const f=flight
  if(stage==='start')action('KeyT')
  if(!f.tour)throw Error('autoflight not armed: '+JSON.stringify(nav))
- for(let i=0;i<6000&&!f.park;i++){
+ for(let i=0;i<11000&&!f.park;i++){
   if(f.crash)throw Error(f.crash.reason)
   if(stage==='start'&&!f.ground&&f.y>148)break
   if(stage==='enroute'&&f.leg>=2)break
@@ -77,7 +77,7 @@ const o = await build({
 });
 writeFileSync(
   "cache/route-driver.html",
-  readFileSync("src/shell.html", "utf8").replace("/*GAME*/", () =>
+  readFileSync("src/shell.html", "utf8").replaceAll("/*GAME*/", () =>
     o.outputFiles[0].text.replace(/<\/script/gi, "<\\/script"),
   ),
 );
@@ -109,6 +109,9 @@ try {
     "KFAT",
     "KSBP",
     "KSMX",
+    "KSBA",
+    "KLAX",
+    "KLGB",
   ]) {
     await p.evaluate(() => window.stages());
     await p.locator("button.field").filter({ hasText: code }).click();
