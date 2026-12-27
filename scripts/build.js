@@ -20,9 +20,12 @@ const bundle = await build({
     },
   ],
 });
-const credits = ["three", "fflate"]
-  .map((name) => readFileSync("node_modules/" + name + "/LICENSE", "utf8"))
-  .join("\n");
+const credits =
+  ["three", "fflate"]
+    .map((name) => readFileSync("node_modules/" + name + "/LICENSE", "utf8"))
+    .join("\n") +
+  "\n" +
+  readFileSync("data/city-CDLA-Permissive-2.0.txt", "utf8");
 writeFileSync(
   "Skyport.html",
   readFileSync("src/shell.html", "utf8").replace(

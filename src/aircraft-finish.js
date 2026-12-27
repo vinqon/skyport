@@ -1,3 +1,4 @@
+import { detailMap } from "./aircraft-skin.js";
 import * as T from "three";
 import { bake } from "./mesh.js";
 
@@ -70,6 +71,7 @@ export function finishMaterial(material, shape, kind, door) {
     (kind === "stairs" ? "#define LADDER\n" : "");
   material.customProgramCacheKey = () => "aircraft-2-" + kind;
   material.onBeforeCompile = (shader) => {
+    if (kind === "paint") shader.uniforms.coatDetail = { value: detailMap() };
     shader.uniforms.dimensions = {
       value: new T.Vector3(shape.r, shape.H, shape.L),
     };
@@ -106,6 +108,9 @@ export function finishMaterial(material, shape, kind, door) {
       `
  uniform vec3 dimensions;
  uniform vec3 doorSlot;
+ #ifdef LIVERY
+ uniform sampler2D coatDetail;
+ #endif
  ` +
       shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -119,6 +124,11 @@ export function finishMaterial(material, shape, kind, door) {
  #ifdef LIVERY
  vec2 edge=abs(partPosition.yz-doorSlot.yz)-vec2(.816,.348);
  if(doorSlot.x>.5 && partPosition.x<-.37*dimensions.x && length(max(edge,0.)) < .17)discard;
+ vec2 skinUV=vec2(partPosition.z,vMapUv.y*6.283185*dimensions.x)/1.85;
+ float coat=texture2D(coatDetail,skinUV).r-.844;
+ float region=smoothstep(-.483,-.387,partPosition.z/dimensions.z);
+ diffuseColor.rgb*=1.+coat*region*.39;
+ spec.x=clamp(spec.x-coat*.244,.158,.56);
  // Dark cabin glazing in the colour map responds more sharply than paint.
  float window=1.-smoothstep(.055,.16,max(diffuseColor.b,diffuseColor.g));
  spec=mix(spec,vec3(.14,.25,.83),window);
@@ -195,6 +205,9 @@ export function finishMaterial(material, shape, kind, door) {
  glass+=vec3(.31,.33,.30)*glint;
  outgoingLight=outgoingLight*.42+glass;
  }
+ #ifdef LIVERY
+ if(!gl_FrontFacing)outgoingLight=vec3(.009,.013,.018);
+ #endif
  // Preserve panel joints in direct daylight rather than clipping white
  // paint. Compress the bright end uniformly, retaining the livery hue.
  float peak=max(max(outgoingLight.r,outgoingLight.g),outgoingLight.b);

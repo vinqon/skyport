@@ -1,0 +1,58 @@
+[
+ {
+  "Location": "UnitedStates",
+  "QuadKey": "023010201",
+  "Url": "https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=UnitedStates/quadkey=023010201/part-00151-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz",
+  "Size": "20.9MB",
+  "UploadDate": "2026-02-23"
+ },
+ {
+  "Location": "UnitedStates",
+  "QuadKey": "023010210",
+  "Url": "https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=UnitedStates/quadkey=023010210/part-00167-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz",
+  "Size": "16.3MB",
+  "UploadDate": "2026-02-23"
+ },
+ {
+  "Location": "UnitedStates",
+  "QuadKey": "023010212",
+  "Url": "https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=UnitedStates/quadkey=023010212/part-00072-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz",
+  "Size": "64.1MB",
+  "UploadDate": "2026-02-23"
+ },
+ {
+  "Location": "UnitedStates",
+  "QuadKey": "023010231",
+  "Url": "https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=UnitedStates/quadkey=023010231/part-00013-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz",
+  "Size": "14.3MB",
+  "UploadDate": "2026-02-23"
+ },
+ {
+  "Location": "UnitedStates",
+  "QuadKey": "023010232",
+  "Url": "https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=UnitedStates/quadkey=023010232/part-00126-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz",
+  "Size": "19.5MB",
+  "UploadDate": "2026-02-23"
+ },
+ {
+  "Location": "UnitedStates",
+  "QuadKey": "023010233",
+  "Url": "https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=UnitedStates/quadkey=023010233/part-00155-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz",
+  "Size": "9.6MB",
+  "UploadDate": "2026-02-23"
+ },
+ {
+  "Location": "UnitedStates",
+  "QuadKey": "023010320",
+  "Url": "https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=UnitedStates/quadkey=023010320/part-00093-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz",
+  "Size": "15.7MB",
+  "UploadDate": "2026-02-23"
+ },
+ {
+  "Location": "UnitedStates",
+  "QuadKey": "023012010",
+  "Url": "https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=UnitedStates/quadkey=023012010/part-00009-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz",
+  "Size": "3.9MB",
+  "UploadDate": "2026-02-23"
+ }
+]

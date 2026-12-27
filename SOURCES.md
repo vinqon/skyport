@@ -31,3 +31,9 @@
 - [美国国家地图航空影像](https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer)来自美国地质调查局和美国农业部。各区域范围、署名、采样尺度和地形处理见 [CITY.md](CITY.md)。
 - [美国联邦航空管理局进近指示灯说明](https://www.faa.gov/about/office_org/headquarters_offices/ato/service_units/techops/navservices/lsg/papi)用于参考红白灯的含义。游戏中三个练习入口的灯位及切换角度均为估计值。
 - 机场道路、停车区域和轨道沿用旧金山 OpenStreetMap 切片。地表污迹、线路磨损、窗面反光与交通工具的分布由程序模拟。
+
+## 北加州扩展
+
+- 县界与水域来自美国人口普查局的 [2025 TIGER/Line 县界](https://www2.census.gov/geo/tiger/TIGER2025/COUNTY/) 和 [区域水面](https://www2.census.gov/geo/tiger/TIGER2025/AREAWATER/)。涉及的县编号见 scripts/hydrology.py。
+- 蒙特雷、圣罗莎、纳帕和莫德斯托的机场，以及蒙特雷的栈桥数据来自 [OpenStreetMap 地图接口](https://api.openstreetmap.org/api/0.6/capabilities)。其他机场依照 CITY.md 中的地区切片。© OpenStreetMap 贡献者。由这些数据简化得到的 data/field-plans.json 和 data/marina.json 沿用 [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/)。
+- 扩充街区还使用了 [Microsoft Global ML Building Footprints](https://github.com/microsoft/GlobalMLBuildingFootprints) 的建筑轮廓，原始数据与其许可均独立保存。影像、建筑、投影、机场的范围和重建说明见 [CITY.md](CITY.md)。

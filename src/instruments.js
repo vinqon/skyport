@@ -1,3 +1,4 @@
+import { trip } from "./routes.js";
 import {
   setting,
   pressureAltitude,
@@ -319,7 +320,11 @@ export function cockpit(c, W, H, f) {
     c.lineWidth = 1;
     c.stroke();
   }
-  const aim = Math.atan2(f.r.x - f.x, f.z - f.r.z) - f.h;
+  const flyingRoute = f.tour && f.autopilot !== "app" && !f.landed;
+  const waypoints = flyingRoute ? trip(f.r).path.slice(f.leg ?? 0) : [];
+  waypoints.push([f.r.x, f.r.z]);
+  const [fixX, fixZ] = waypoints[0];
+  const aim = Math.atan2(fixX - f.x, f.z - fixZ) - f.h;
   for (let i = -7; i <= 7; i++) {
     c.save();
     c.rotate(i * 10 * rad - (f.h % (10 * rad)));
@@ -334,10 +339,26 @@ export function cockpit(c, W, H, f) {
     c.restore();
   }
   c.save();
+  c.beginPath();
+  c.arc(0, 0, 119, 0, Math.PI * 2);
+  c.clip();
+  let previous;
+  for (const [x, z] of waypoints) {
+    const factor = 116 / (s.range * 1852);
+    const dx = x - f.x,
+      dz = z - f.z;
+    const a = (dx * Math.cos(f.h) + dz * Math.sin(f.h)) * factor;
+    const b = (dz * Math.cos(f.h) - dx * Math.sin(f.h)) * factor;
+    if (previous) line(previous[0], previous[1], a, b, magenta, 1.6);
+    if (Math.hypot(a, b) < 115) circle(a, b, 3, "#0c1920", white);
+    previous = [a, b];
+  }
+  c.restore();
+  c.save();
   c.rotate(aim);
   const dest = Math.min(
     116,
-    (Math.hypot(f.x - f.r.x, f.z - f.r.z) / (s.range * 1852)) * 116,
+    (Math.hypot(f.x - fixX, f.z - fixZ) / (s.range * 1852)) * 116,
   );
   line(0, 0, 0, -dest, magenta, 2.5);
   poly(
@@ -355,10 +376,19 @@ export function cockpit(c, W, H, f) {
   c.restore();
   txt(setting(f, "ndMode") + "   " + s.range + " NM", 703, 350, 14, cyan);
   txt("GS " + Math.round(f.speed * kt), 571, 123, 14, lime, "left");
-  txt(f.r.code + " " + f.r.id, 838, 123, 14, magenta, "right");
+  txt(
+    flyingRoute
+      ? "WP " + String(1 + (f.leg ?? 0)).padStart(2, "0")
+      : f.r.code + " " + f.r.id,
+    838,
+    123,
+    14,
+    magenta,
+    "right",
+  );
   txt(hdg + "° T", 704, 125, 17, amber);
   txt(
-    (Math.hypot(f.x - f.r.x, f.z - f.r.z) / 1852).toFixed(1) + " NM",
+    (Math.hypot(f.x - fixX, f.z - fixZ) / 1852).toFixed(1) + " NM",
     704,
     329,
     16,

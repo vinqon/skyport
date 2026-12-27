@@ -31,7 +31,30 @@ export function aerialLayers() {
 
 export const terrainSurface = `
 ${cityShadow}
-uniform sampler2D streets,sjStreets,coreMap,park,roadDetail;
+uniform sampler2D airportInset,roadDetail;
+uniform float insetZoom;
+uniform vec4 airframe,orientation;
+// Directional footprint when low over terrain. Pavement uses the light's
+// mesh-based shadow instead. Blend out as diffuse skylight takes over.
+float flyingShadow(vec3 ground){
+  if(airframe.w<1.)return 1.;
+  float alt=airframe.z-ground.y;
+  if(alt<0.||alt>260.)return 1.;
+  vec2 vec=ground.xz-airframe.xy+vec2(1.01786,.75)*alt;
+  if(dot(vec,vec)>11000.)return 1.;
+  float along=dot(vec,orientation.xy)/airframe.w;
+  float side=abs(dot(vec,vec2(-orientation.y,orientation.x)))/(orientation.z*max(.25,orientation.w));
+  float fuzz=.006+alt*.00076;
+  float body=length(vec2(side*.44,along*.085))-.043;
+  float wing=max(abs(along+.16*side)-(.11-.088*side),side-1.);
+  float tail=max(abs(along+.359+.23*side)-.053,side-.36);
+  float shade=(1.-smoothstep(-fuzz,fuzz,min(body,min(wing,tail))))*(1.-smoothstep(8.,246.,alt));
+  return 1.-shade*.42;
+}
+uniform vec4 insetFrame;
+uniform sampler2D westPhoto,cityDetail;
+uniform vec4 detailBox;
+uniform float detailZoom;
 uniform sampler2D bay,gate,airport,valley,financial,peninsula;
 float edgeFade(vec2 uv){
  vec2 edge=min(uv,1.-uv);return smoothstep(0.,.045,min(edge.x,edge.y));
@@ -49,29 +72,34 @@ vec3 terrain(vec2 p, vec3 normal){
  vec3 c=mix(vec3(.17,.28,.16),vec3(.67,.58,.33),smoothstep(.21,.84,n));
  float light=max(0.,dot(normal,sun));
  c*=.58+.64*light;
- bool sj=p.x>23000.;
- vec2 uv=sj?((p-vec2(23000.,14500.))/36864.):(p+vec2(15000.,35000.))/vec2(20480.,40960.);
- float road=0.;
- if(edgeFade(uv)>0.){
-  road=sj?texture2D(sjStreets,vec2(uv.x,1.-uv.y)).r:texture2D(streets,vec2(uv.x,1.-uv.y)).r;
-  c=mix(c,vec3(.61,.575,.555)-.32*road+noise2(p*.012)*.135,smoothstep(.018,.42,road));
- }
+ c=photo(c,westPhoto,(p+vec2(95000.,148000.))/286000.);
  c=photo(c,bay,(p+vec2(28000.,42000.))/88000.);
  c=photo(c,peninsula,(p+vec2(15000.,24000.))/18000.);
  c=photo(c,valley,(p-vec2(22000.,16000.))/35500.);
+ vec2 mapPos=p;
+ if(detailZoom>0.){
+   float phi=radians(37.62-p.y/111000.);
+   mapPos=vec2((p.x/88250.+57.625)/360.,.5-log(tan(.7853981634+phi*.5))*.1591549431)*detailZoom;
+ }
+ c=photo(c,cityDetail,(mapPos-detailBox.xy)/detailBox.zw);
  c=photo(c,airport,(p+vec2(9000.,6500.))/14500.);
  c=photo(c,financial,(p+vec2(6200.,22300.))/6500.);
  c=photo(c,gate,(p+vec2(11800.,25300.))/7200.);
+ vec2 insetPos=p;
+ if(insetZoom>0.){
+   float phi=radians(37.62-p.y/111000.);
+   insetPos=vec2((p.x/88250.+57.625)/360.,.5-log(tan(.7853981634+phi*.5))*.1591549431)*insetZoom;
+ }
+ vec2 insetUV=(insetPos-insetFrame.xy)/insetFrame.zw;
+ vec2 border=min(insetUV,1.-insetUV);
+ if(min(border.x,border.y)>0.) c=mix(c,photo(c,airportInset,insetUV),smoothstep(.005,.13,min(border.x,border.y)));
  vec2 core=(p+vec2(5500.,21500.))/5000.;
- if(edgeFade(core)>.001)c=mix(c,texture2D(coreMap,vec2(core.x,1.-core.y)).rgb,.35*edgeFade(core));
  if(edgeFade(core)>.001){
    float lane=texture2D(roadDetail,vec2(core.x,1.-core.y)).r;
    vec3 asphalt=vec3(.104,.111,.124)+lane*.72;
    float emphasis=.84*(1.-smoothstep(1750.,5100.,length(v-cameraPosition)));
    c=mix(c,asphalt,edgeFade(core)*smoothstep(.04,.24,lane)*emphasis);
  }
- vec2 puv=(p+vec2(11500.,23800.))/5000.;
- if(edgeFade(puv)>.001)c=mix(c,texture2D(park,vec2(puv.x,1.-puv.y)).rgb,.08*edgeFade(puv));
  c=mix(vec3(dot(c,vec3(.24,.56,.2))),c,1.20);
  c=c*(.76+.37*light);
  c+=.08*(noise2(p*.22)-.5);
@@ -114,9 +142,19 @@ vec3 water(vec2 p,vec3 ray,float dist){
  vec3 reflection=reflect(ray,normalize(vec3(slope.x,1.,slope.y)));
  float fresnel=.024+.976*pow(1.-abs(ray.y),4.6);
  float glint=pow(max(0.,dot(reflection,sun)),540.);
- float shore=1.-smoothstep(-.07,5.,-el);
+ // Blend shallow and offshore tones by actual distance to mapped land
+ // rather than DEM depth, which jumps at the source tile boundaries.
+ float proximity=0.;
+ for(int k=0;k<6;k++){
+   float a=float(k)*1.0472;
+   vec2 dir=vec2(cos(a),sin(a));
+   proximity+=landAt(p+dir*230.,el)*.16+landAt(p+dir*830.,el)*.10;
+ }
+ float shore=clamp(proximity+.12*tide,0.,1.);
  vec3 sea=mix(vec3(.042,.207,.274),vec3(.135,.408,.428),clamp(.14+tide*.32+wave*.098,0.,1.));
- sea=mix(sea,vec3(.18,.49,.451),shore*.27);
+ sea=mix(sea,vec3(.18,.49,.451),shore*.37);
+ if(p.x>30000.&&p.y<0.)sea=mix(sea,vec3(.139,.312,.272)+wave*.024,.51);
+
  vec3 skyLight=mix(horizon(reflection),vec3(.17,.44,.67),smoothstep(0.,.54,reflection.y));
  sea=mix(sea,skyLight,.12+fresnel*.58);
  sea+=vec3(1.,.88,.65)*glint*.98;
@@ -136,7 +174,17 @@ void main(){
  vec2 p=v.xz;
  vec3 normal=normalize(cross(dFdx(v),dFdy(v)));
  if(normal.y<0.)normal=-normal;
- vec3 c=el>.17?terrain(p,normal):water(p,d,dist);
+ float land=landAt(p,el);
+ vec3 c;
+ if(land>.91)c=terrain(p,normal);
+ else if(land<.09)c=water(p,d,dist);
+ else{
+   float noise=noise2(p*.12)-.5;
+   float border=land+noise*.12;
+   c=mix(water(p,d,dist),terrain(p,normal),smoothstep(.435,.57,border));
+   c+=vec3(.075,.09,.085)*smoothstep(.41,.485,border)*(1.-smoothstep(.49,.54,border));
+ }
+ c*=flyingShadow(v);
  float haze=1.-exp(-dist/(31500.+cameraPosition.y*3.2));
  gl_FragColor=vec4(mix(c,horizon(d),haze),1.);
 }`;

@@ -1,3 +1,4 @@
+import { otherAirports } from "./terminals.js";
 import { roads, parking, tracks, parkingLanes } from "./airportAccess.js";
 import { airportSurfaces } from "./airportSurfaces.js";
 import { taxiRoute } from "./taxi.js";
@@ -23,7 +24,7 @@ import {
   rng,
   bake,
 } from "./mesh.js";
-import { data, strips, height, obstacle } from "./world.js";
+import { data, strips, height, obstacle, destinations } from "./world.js";
 import { aircraft } from "./aircraft.js";
 import { fleet } from "./flight.js";
 const gold = 0xffbf22,
@@ -372,12 +373,7 @@ function runway(g, r, surfaces, skid) {
   const material = surfaces.asphalt;
   const base = group(g, r.x, r.y, r.z);
   base.rotation.y = -r.h;
-  if (
-    (r.code === "KSFO" && r.id === "28R") ||
-    (r.code === "KSJC" && r.id === "30R") ||
-    (r.code === "KOAK" && r.id === "30")
-  )
-    approachLamps(base, r);
+  if (destinations.includes(r)) approachLamps(base, r);
   const m = group(base),
     w = r.width,
     L = r.len;
@@ -1223,8 +1219,15 @@ export function airport(scene) {
   apron(root, surfaces);
   terminals(root, surfaces);
   strips.forEach((r, i) => {
-    if (i % 2 === 0) runway(root, r, surfaces, skid);
+    if (i % 2 === 0)
+      runway(
+        r.code === "KSFO" ? root : detailZone(root, ...r.at(r.len / 2), 26500),
+        r,
+        surfaces,
+        skid,
+      );
   });
+  otherAirports(root, surfaces, destinations, paving, detailZone);
   buildCity(scene);
   return fleet.map((a) => aircraft(scene, a));
 }

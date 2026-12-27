@@ -1,3 +1,7 @@
+import { combiner } from "./aircraft-combiner.js";
+import { glareshield } from "./aircraft-glareshield.js";
+import { deckFinish } from "./aircraft-deck-finish.js";
+import { cabin, pad } from "./aircraft-deck.js";
 import {
   dialList,
   panelTarget,
@@ -92,10 +96,12 @@ export function makeDeck() {
     seal = 0x080e14;
   const light = new T.DirectionalLight(0xfff1de, 2.25);
   world.add(light, new T.HemisphereLight(0xe2f0ff, 0x768697, 1.98));
+  cabin(body);
   const screen = texture(2400, 615);
   screen.generateMipmaps = false;
   screen.minFilter = T.LinearFilter;
   const front = new T.MeshBasicMaterial({ map: screen });
+  front.userData.avionics = true;
   const display = mesh(
     body,
     new T.PlaneGeometry(1.87, 0.446),
@@ -109,43 +115,25 @@ export function makeDeck() {
     box(body, color, x, y, z, w, h, d);
   beam(0.12, -0.63, -1.081, 2.76, 0.72, 0.29, black);
   beam(0.12, -0.215, -0.904, 2.56, 0.051, 0.33, 0x1e2830);
-  beam(0.12, -0.217, -0.741, 2.56, 0.038, 0.034, seal);
+  pad(body, seal, 0.12, -0.217, -0.741, 2.56, 0.038, 0.034, 0.011);
   beam(0.12, -0.184, -0.89, 2.51, 0.008, 0.255, 0x2c333b);
   const wipers = [];
   for (const k of [-1, 1]) {
     const outer = k < 0 ? -1.049 : 1.265;
-    const A = [k * 0.63, 0.46, -0.84],
-      B = [k * 0.904, -0.22, -1.017];
-    rod(body, seal, A, B, 0.052, 10);
-    rod(
-      body,
-      panel,
-      [A[0] + 0.02 * k, A[1], A[2] + 0.033],
-      [B[0] + 0.02 * k, B[1], B[2] + 0.033],
-      0.042,
-      12,
-    );
-    rod(
-      body,
-      edge,
-      [A[0], A[1], A[2] + 0.07],
-      [B[0], B[1], B[2] + 0.07],
-      0.007,
-    );
-    for (let j = 0; j < 6; j++)
-      sphere(
-        body,
-        black,
-        A[0] + ((B[0] - A[0]) * j) / 6,
-        0.46 - (0.68 * j) / 6,
-        -0.76 - (0.177 * j) / 6,
-        0.008,
-      );
+    const at = k < 0 ? -0.704 : 0.54;
+    const A = [at * 0.814, 0.46, -0.82],
+      B = [at, -0.22, -1.018];
     rod(body, black, A, [0, 0.46, -0.84], 0.047);
-    rod(body, black, A, [outer, 0.41, -0.12], 0.05);
-    rod(body, seal, [outer, 0.43, -0.12], [outer, -0.35, -0.12], 0.048);
-    rod(body, edge, [outer, 0.416, -0.1], [outer, -0.327, -0.1], 0.024);
-    rod(body, panel, B, [outer, -0.3, -0.12], 0.055);
+    rod(body, black, A, [outer, 0.443, -0.12], 0.036);
+    rod(
+      body,
+      seal,
+      [outer, 0.43, -0.228 - k * 0.221],
+      [outer, -0.349, -0.228 - k * 0.221],
+      0.041,
+    );
+
+    rod(body, panel, B, [outer, -0.321, -0.12], 0.041);
     rod(body, black, [outer, -0.29, -0.11], [outer, -0.32, 0.78], 0.053);
     rod(body, seal, [outer, 0.42, -0.12], [outer, 0.42, 0.7], 0.05);
     beam(outer, -0.69, -0.11, 0.118, 0.785, 1.78);
@@ -182,13 +170,9 @@ export function makeDeck() {
   const brakePedals = [];
   for (const k of [-1, 1]) {
     const x = k < 0 ? -0.21 : 0.912;
-    beam(x, -0.813, 0.065, 0.494, 0.168, 0.66, 0x414d56);
-    beam(x, -0.448, 0.35, 0.49, 0.79, 0.143, 0x353e47);
-    beam(x, -0.155, 0.292, 0.33, 0.262, 0.154, 0x515a5f);
     for (const i of [-1, 1]) {
-      beam(x + 0.227 * i, -0.652, 0.042, 0.072, 0.074, 0.57, 0x1b2228);
       const pedal = group(world, x + 0.126 * i, -0.938, -0.738);
-      box(pedal, black, 0, 0, 0, 0.135, 0.174, 0.054);
+      pad(pedal, black, 0, 0, 0, 0.135, 0.174, 0.054, 0.011);
       for (let j = 0; j < 8; j++)
         box(pedal, edge, 0, 0.019 * j - 0.066, 0.032, 0.12, 0.005, 0.006);
       brakePedals.push(pedal);
@@ -259,6 +243,7 @@ export function makeDeck() {
       0,
       0.002,
     );
+    m.material.userData.avionics = true;
     aux.push({ top, t, m });
     buttons.push(m);
     m.userData.resolve = ({ x, y }) => {
@@ -287,7 +272,7 @@ export function makeDeck() {
           (X - 48.5 + uv.getX(j) * 97) / 800,
           1 - (Y + 47 - uv.getY(j) * 62) / height,
         );
-      box(
+      pad(
         groupPanel,
         0x111722,
         x,
@@ -333,7 +318,8 @@ export function makeDeck() {
     }
     return groupPanel;
   }
-  plate(true);
+  const overheadBody = plate(true);
+  bake(overheadBody);
   const pedestalBody = plate(false);
   box(pedestalBody, 0x22313e, 0, 0, -0.115, 0.455, 0.38, 0.192);
   for (const k of [-1, 1]) {
@@ -342,10 +328,7 @@ export function makeDeck() {
   for (const k of [-1, 1]) {
     const x = 0.098 * k;
     const wheel = group(pedestalBody, x, 0.016, -0.004);
-    buttonMesh(
-      rod(wheel, 0x172029, [-0.008, 0, 0], [0.008, 0, 0], 0.076, 44),
-      "throttle",
-    );
+    rod(wheel, 0x172029, [-0.008, 0, 0], [0.008, 0, 0], 0.076, 44);
     for (let j = 0; j < 32; j++) {
       const a = (j * Math.PI) / 16;
       rod(
@@ -357,6 +340,7 @@ export function makeDeck() {
         6,
       );
     }
+    buttonMesh(bake(wheel), "throttle");
   }
   for (const [id, , x, y] of dialList) {
     const knob = group(
@@ -462,7 +446,7 @@ export function makeDeck() {
   const trim = texture(1024, 256, (c) => {
     const image = c.createImageData(1024, 256);
     for (let i = 0; i < image.data.length; i += 4) {
-      const n = Math.random() * 19;
+      const n = 19 * (0.5 + 0.5 * Math.sin(i * 7.31));
       image.data.set([n + 33, n + 41, n + 49, 255], i);
     }
     c.putImageData(image, 0, 0);
@@ -473,7 +457,7 @@ export function makeDeck() {
     c.setLineDash([7, 4]);
     c.strokeRect(3, 218, 1018, 26);
   });
-  const pad = mesh(
+  const glarePad = mesh(
     body,
     new T.PlaneGeometry(2.45, 0.265),
     new T.MeshStandardMaterial({ map: trim, roughness: 0.81 }),
@@ -481,12 +465,12 @@ export function makeDeck() {
     -0.179,
     -0.892,
   );
-  pad.rotation.x = -Math.PI / 2;
-  const handle = group(world, -0.685, -0.549, -0.635);
-  beam(-0.7, -0.73, -0.422, 0.35, 0.246, 0.746, panel);
-  beam(-0.706, -0.585, -0.622, 0.342, 0.07, 0.195, 0x26323b);
-  beam(-0.713, -0.794, -0.355, 0.334, 0.473, 0.657, 0x333d46);
-  beam(-0.711, -0.575, -0.38, 0.342, 0.053, 0.25, 0x19252d);
+  glarePad.rotation.x = -Math.PI / 2;
+  const handle = group(world, -0.685, -0.571, -0.61);
+  pad(body, panel, -0.719, -0.737, -0.368, 0.332, 0.245, 0.65, 0.044);
+  pad(body, 0x26323b, -0.717, -0.618, -0.601, 0.296, 0.092, 0.193, 0.023);
+  pad(body, 0x333d46, -0.718, -0.794, -0.355, 0.316, 0.473, 0.66, 0.036);
+  pad(body, 0x19252d, -0.711, -0.575, -0.38, 0.342, 0.053, 0.25, 0.014);
   for (const k of [-1, 1])
     for (const m of [-1, 1]) {
       cyl(
@@ -512,16 +496,16 @@ export function makeDeck() {
         8,
       );
     }
-  cyl(body, edge, -0.685, -0.55, -0.635, 0.077, 0.077, 0.006, 42);
-  cyl(body, seal, -0.685, -0.545, -0.635, 0.07, 0.07, 0.007, 42);
+  cyl(body, edge, -0.685, -0.571, -0.61, 0.078, 0.078, 0.007, 42);
+  cyl(body, seal, -0.685, -0.568, -0.61, 0.068, 0.068, 0.007, 42);
   for (let i = 0; i <= 20; i++) {
     const a = (i - 10) * 0.15;
     box(
       body,
       edge,
       -0.685 + 0.083 * Math.sin(a),
-      -0.548,
-      -0.635 - 0.083 * Math.cos(a),
+      -0.568,
+      -0.61 - 0.083 * Math.cos(a),
       0.002,
       0.003,
       i % 5 === 0 ? 0.014 : 0.006,
@@ -542,12 +526,17 @@ export function makeDeck() {
     new T.PlaneGeometry(0.128, 0.031),
     new T.MeshBasicMaterial({ map: decal }),
     -0.686,
-    -0.548,
-    -0.556,
+    -0.544,
+    -0.532,
   ).rotation.x = -Math.PI / 2;
   rod(handle, seal, [0, -0.01, 0], [0, 0.024, 0], 0.017);
   rod(handle, black, [-0.078, 0.03, 0], [0.078, 0.03, 0], 0.016, 18);
   box(handle, edge, 0, 0.047, 0, 0.008, 0.002, 0.022);
+  // Finger grip and mechanical steering release above the rotary base.
+  pad(handle, black, -0.009, 0.041, -0.024, 0.056, 0.032, 0.058, 0.012);
+  cyl(handle, edge, -0.012, 0.058, -0.032, 0.018, 0.019, 0.007, 20);
+  cyl(handle, black, -0.012, 0.063, -0.032, 0.015, 0.015, 0.005, 20);
+  box(handle, 0xd1d5ca, -0.012, 0.066, -0.032, 0.002, 0.001, 0.015);
   buttonMesh(bake(handle), "tiller");
   const yoke = group(world, -0.16, -0.603, -0.533);
   for (const k of [-1, 1]) {
@@ -555,7 +544,7 @@ export function makeDeck() {
     rod(yoke, black, [k * 0.129, 0.013, 0], [k * 0.145, 0.112, 0.035], 0.022);
     sphere(yoke, 0xbd3e30, k * 0.145, 0.116, 0.035, 0.011);
   }
-  box(yoke, black, 0, 0, 0, 0.093, 0.082, 0.078);
+  pad(yoke, black, 0, 0, 0, 0.093, 0.082, 0.078, 0.014);
   for (const k of [-1, 1]) {
     for (let j = 1; j < 6; j++)
       sphere(
@@ -568,7 +557,7 @@ export function makeDeck() {
         0.012,
         0.021,
       );
-    box(yoke, 0x232b32, k * 0.129, 0.11, 0.03, 0.061, 0.045, 0.042);
+    pad(yoke, 0x232b32, k * 0.129, 0.11, 0.03, 0.061, 0.045, 0.042, 0.008);
     box(yoke, 0x8b959b, k * 0.11, 0.114, 0.053, 0.013, 0.019, 0.009);
     box(yoke, 0xe2e8ee, k * 0.039, 0.034, 0.042, 0.003, 0.005, 0.006);
   }
@@ -619,12 +608,25 @@ export function makeDeck() {
       0.011,
       24,
     );
-  box(stick, black, 0, 0.1, -0.034, 0.079, 0.046, 0.056);
+  pad(stick, black, 0, 0.1, -0.034, 0.079, 0.046, 0.056, 0.016);
   rod(stick, edge, [-0.025, 0.118, -0.025], [-0.012, 0.118, -0.025], 0.008, 18);
   sphere(stick, 0xd34029, 0.017, 0.111, -0.021, 0.014);
+  pad(body, 0x35404b, 1.132, -0.775, -0.38, 0.148, 0.455, 0.426, 0.031);
+  pad(body, 0x131c22, 1.132, -0.551, -0.38, 0.131, 0.014, 0.247, 0.005);
+  const updateGlare = glareshield(body, display, front);
+  bake(pedestalBody);
   bake(body);
   buttonMesh(bake(stick), "stick");
   buttonMesh(bake(yoke), "stick");
+  const secondYoke = yoke.clone();
+  secondYoke.position.x = 0.857;
+  world.add(secondYoke);
+  const secondStick = stick.clone();
+  secondStick.position.x = 1.128;
+  secondStick.scale.x = -1;
+  world.add(secondStick);
+  const updateHUD = combiner(world);
+  const updateFinish = deckFinish(world);
   const ctx = screen.image.getContext("2d");
   const pointer = new T.Raycaster();
   let prev = -1,
@@ -647,7 +649,9 @@ export function makeDeck() {
       cam.fov = camera.fov;
       cam.updateProjectionMatrix();
       cam.rotation.set(-0.167 + tilt, -look, 0, "YXZ");
-      light.position.set(0.67, 0.57, 0.42).applyAxisAngle(V(0, 1, 0), f.h);
+      updateHUD(f, look, tilt, time);
+      updateGlare(f);
+      updateFinish(f, light);
       yoke.visible = f.a.brand === "BOEING";
       stick.visible = !yoke.visible;
       yoke.rotation.z = -(f.steering * 0.41 + f.rollRate * 1.1);
@@ -663,6 +667,9 @@ export function makeDeck() {
       });
       handle.rotation.y = -f.steering * 0.86;
       yoke.rotation.x = stick.rotation.x = -sys.stickY * 0.34;
+      secondYoke.visible = yoke.visible;
+      secondStick.visible = stick.visible;
+      secondYoke.rotation.copy(yoke.rotation);
       for (const [k, arm] of wipers)
         arm.rotation.z =
           sys.bus && sys.wiper

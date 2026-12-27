@@ -131,3 +131,66 @@ for (const a of fleet)
       JSON.stringify([f.crash, f.x, f.z, f.speed, cleared, max, f.distance]),
     );
   });
+for (const arrival of destinations.slice(1))
+  for (const a of fleet) {
+    test(a.name + " continuous arrival " + arrival.code, () => {
+      const f = create(a, r, "runway");
+      f.r = arrival;
+      f.departure = r;
+      f.tour = true;
+      let low = Infinity;
+      for (let i = 0; i < 90 * 3300; i++) {
+        const u = tourPilot(f);
+        step(f, u, 1 / 90, env);
+        if (f.y > 650 && f.autopilot === "tour") low = Math.min(low, f.agl);
+        if (f.crash || f.park) break;
+      }
+      assert.ok(
+        f.landed &&
+          f.park &&
+          !f.crash &&
+          low > 55 &&
+          f.landed.runway.code === arrival.code,
+        JSON.stringify({
+          a: a.name,
+          code: arrival.code,
+          crash: f.crash,
+          low,
+          x: f.x,
+          z: f.z,
+          h: f.h,
+          y: f.y,
+          leg: f.leg,
+          km: f.distance / 1000,
+        }),
+      );
+    });
+  }
+test("Every primary runway centreline and its shoulders are dry and grade-matched", () => {
+  for (const r of destinations) {
+    for (let x = 0; x <= r.len; x += 5)
+      for (const t of [-r.width * 0.46, 0, r.width * 0.46]) {
+        const pos = r.at(x, t);
+        assert.equal(env.water(...pos), false, r.code + " " + pos);
+        assert.ok(Math.abs(height(...pos) - r.y) < 0.03, r.code + " " + pos);
+      }
+  }
+});
+test("Monterey, East Bay and Delta distinguish farmland and open water", () => {
+  for (const [x, z] of [
+    [44000, 110600],
+    [-9000, -21300],
+    [14513, -9050],
+  ]) {
+    assert.equal(env.water(x, z), true);
+    assert.equal(height(x, z), 0);
+  }
+  for (const [x, z] of [
+    [60000, -49300],
+    [-2000, -18100],
+    [97500, -33600],
+  ]) {
+    assert.equal(env.water(x, z), false);
+    assert.ok(height(x, z) > 0);
+  }
+});

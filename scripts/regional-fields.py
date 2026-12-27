@@ -1,0 +1,164 @@
+"""Build runway geometry and simplify airport plans, © OpenStreetMap contributors."""
+
+import csv, json, pathlib, subprocess
+import osmium
+from shapely.geometry import Polygon, LineString
+from math import hypot
+
+# code, Chinese label, preferred runway end, levelled field elevation in metres,
+# extra half width, off-axis apron centre, name of the local extract.
+fields = [
+    ("KSMF", "萨克拉门托", "35R", 8, 1460, -915, "citydev-Sacramento.osm.pbf"),
+    ("KMRY", "蒙特雷", "10R", 51, 430, -80, ""),
+    ("KSCK", "斯托克顿", "29R", 9, 635, -215, "citydev-Stockton.osm.pbf"),
+    ("KSTS", "圣罗莎", "32", 38, 700, -100, ""),
+    ("KAPC", "纳帕", "01L", 7, 790, 200, ""),
+    ("KMOD", "莫德斯托", "10L", 27, 500, 135, ""),
+    ("KNUQ", "莫菲特", "32R", 5, 760, -170, "citydev-sj.osm.pbf"),
+]
+
+
+def pt(lat, lon):
+    return [
+        round((float(lon) + 122.375) * 88250, 1),
+        round((37.62 - float(lat)) * 111000, 1),
+    ]
+
+
+def strip(r, preferred):
+    sides = [
+        [r[e + "_ident"], *pt(r[e + "_latitude_deg"], r[e + "_longitude_deg"])]
+        for e in ["he", "le"]
+    ]
+    if sides[1][0] == preferred:
+        sides.reverse()
+    return [r["airport_ident"], round(float(r["width_ft"]) * 0.3048), *sides]
+
+
+with open("cache/runways.csv") as fp:
+    rows = list(csv.DictReader(fp))
+airports = []
+for code, name, end, y, w, off, src in fields:
+    rr = [
+        strip(r, end) for r in rows if r["airport_ident"] == code and r["closed"] == "0"
+    ]
+    rr.sort(key=lambda r: r[2][0] != end)
+    assert rr[0][2][0] == end
+    airports.append(dict(code=code, name=name, y=y, runways=rr, w=w, offset=off))
+pathlib.Path("data/fields.json").write_text(
+    json.dumps(airports, ensure_ascii=False, indent=1) + "\n"
+)
+fields = fields + [
+    ("KOAK", "奥克兰", "30", 3, 1100, 700, "citydev-Berkeley.osm.pbf"),
+    ("KSJC", "圣何塞", "30R", 15, 700, 160, "citydev-sj.osm.pbf"),
+]
+
+
+def get_xml(code):
+    f = pathlib.Path(f"cache/fields-{code}.osm")
+    if not f.exists():
+        points = [
+            (float(r[e + "_longitude_deg"]), float(r[e + "_latitude_deg"]))
+            for r in rows
+            if r["airport_ident"] == code and r["closed"] == "0"
+            for e in ["he", "le"]
+        ]
+        x, y = zip(*points)
+        bb = ",".join(
+            f"{val:.6f}"
+            for val in (
+                min(x) - 0.0065,
+                min(y) - 0.006,
+                max(x) + 0.0065,
+                max(y) + 0.006,
+            )
+        )
+        subprocess.run(
+            [
+                "curl",
+                "-fsSL",
+                "--retry",
+                "2",
+                "--max-time",
+                "45",
+                f"https://api.openstreetmap.org/api/0.6/map?bbox={bb}",
+                "-o",
+                str(f),
+            ],
+            check=True,
+        )
+    return f
+
+
+def plan(field):
+    code, name, end, y, w, off, src = field
+    path = pathlib.Path("cache") / src if src else get_xml(code)
+    p = next(
+        strip(r, end)
+        for r in rows
+        if r["airport_ident"] == code and end in [r["he_ident"], r["le_ident"]]
+    )
+    _, _, (_, x, z), (_, X, Z) = p
+    length = hypot(X - x, Z - z)
+    dx, dz = (X - x) / length, (Z - z) / length
+    out = {"ways": [], "aprons": [], "walls": [], "gates": [], "towers": []}
+
+    def rel(q):
+        u, v = q[0] - x, q[1] - z
+        return (u * dx + v * dz, v * dx - u * dz)
+
+    def local(q):
+        a, b = rel(q)
+        if code == "KOAK":
+            return -400 < a < length + 1140 and -170 < b < 2300
+        return -330 < a < length + 330 and abs(b - off) < w + 60
+
+    for way in (
+        osmium.FileProcessor(str(path))
+        .with_locations()
+        .with_filter(osmium.filter.EntityFilter(osmium.osm.WAY))
+        .with_filter(osmium.filter.KeyFilter("aeroway", "building", "man_made"))
+    ):
+        if len(way.nodes) < 2 or not way.nodes[0].location.valid():
+            continue
+        if not local(pt(way.nodes[0].lat, way.nodes[0].lon)):
+            continue
+        if not all(n.location.valid() for n in way.nodes):
+            continue
+        pts = [pt(n.lat, n.lon) for n in way.nodes]
+        tags = way.tags
+        a = tags.get("aeroway", "")
+        l = LineString(pts)
+        if a in ("taxiway", "taxilane"):
+            out["ways"].append([tags.get("ref", ""), list(l.simplify(1.15).coords)])
+        if a == "parking_position":
+            out["gates"].append(pts[-2:])
+        if not way.is_closed() or len(pts) < 4:
+            continue
+        g = Polygon(pts)
+        if not g.is_valid or g.area < 28:
+            continue
+        if a == "apron":
+            out["aprons"].append(list(g.simplify(2).exterior.coords)[:-1])
+        elif a == "tower" or tags.get("tower:type") == "air_traffic_control":
+            out["towers"].append(list(g.centroid.coords)[0])
+        elif a in ("hangar", "terminal") or tags.get("building") and g.area > 110:
+            try:
+                h = float(tags.get("height", "0").split()[0])
+            except ValueError:
+                h = 0
+            out["walls"].append(
+                [
+                    a,
+                    round(h) or (17 if g.area > 4300 else 9),
+                    list(g.simplify(1.8).exterior.coords)[:-1],
+                ]
+            )
+    print(code, {k: len(v) for k, v in out.items()}, flush=True)
+    return out
+
+
+plans = {code: plan(f) for f in fields for code in [f[0]]}
+pathlib.Path("data/field-plans.json").write_text(
+    json.dumps(plans, separators=(",", ":"))
+)

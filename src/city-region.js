@@ -1,0 +1,132 @@
+import { tiled, readTiles } from "./city-tile-cache.js";
+import * as T from "three";
+import { unzlibSync } from "fflate";
+import patches from "../data/city-west-heights.json";
+import atlas from "../data/city-west-heights.bin";
+import cali from "../data/city-cali.jpg";
+import smf from "../data/city-smf.jpg";
+import sts from "../data/city-santarosa.jpg";
+
+// 320 x 320 km regional grid + local detail patches. The first patch
+// supplements the old 200 km square. The remaining patches supersede it.
+const samples = new Int16Array(
+  unzlibSync(Uint8Array.from(atob(atlas), (c) => c.charCodeAt(0))).buffer,
+);
+const side = 2052;
+const regions = patches.map(([name, x, z, step, n, i, j]) => ({
+  name,
+  x,
+  z,
+  step,
+  r: step * (n - 1) * 0.5,
+  a: i + (n - 1) / 2,
+  b: j + (n - 1) / 2,
+  blend: n === 1025 ? 12000 : 1200,
+}));
+function at(x, z) {
+  const i = Math.floor(x),
+    j = Math.floor(z),
+    k = i + j * side;
+  x -= i;
+  z -= j;
+  return (
+    ((samples[k] * (1 - x) + samples[k + 1] * x) * (1 - z) +
+      (samples[k + side] * (1 - x) + samples[k + side + 1] * x) * z) *
+    0.5
+  );
+}
+export function regionHeight(x, z, y) {
+  const d = Math.max(Math.abs(x), Math.abs(z));
+  for (let i = 0; i < regions.length; i++) {
+    const p = regions[i],
+      u = x - p.x,
+      v = z - p.z;
+    const edge = p.r - Math.max(Math.abs(u), Math.abs(v));
+    if (edge <= 0 || (!i && d <= 94000)) continue;
+    const weight = Math.min(1, edge / p.blend, i ? 1 : (d - 94000) / 5000);
+    y += (at(p.a + u / p.step, p.b + v / p.step) - y) * weight;
+  }
+  return y;
+}
+const num = (v) => Number(v).toFixed(4);
+export const heightShader = regions
+  .map(
+    ({ x, z, step, r, a, b, blend }, i) => `{
+ vec2 offset=p-vec2(${num(x)},${num(z)});
+ float insideTile=${num(r)}-max(abs(offset.x),abs(offset.y));
+ if(insideTile>0.){
+ vec2 uv=(vec2(${num(a + 0.5)},${num(b + 0.5)})+offset/${num(step)})/2052.;
+ float blendWeight=min(1.,insideTile/${num(blend)})${i ? "" : "*clamp((r-94000.)/5000.,0.,1.)"};
+ el=mix(el,texture2D(westHeights,uv).r,blendWeight);
+ }
+}`,
+  )
+  .join("\n");
+export function westTexture(heightMap) {
+  return heightMap(samples, side);
+}
+
+// Only one local image is resident on the GPU, whichever tile is nearest.
+// The wider image remains in the second slot for uninterrupted regional coverage.
+const photos = [
+  [smf, 57000, -128000, 31000],
+  [sts, -50000, -109000, 26000],
+];
+export function regionImages(uniforms) {
+  const loader = new T.TextureLoader();
+  const cache = [
+    ...photos.map(([src, x, z, w]) => ({
+      x,
+      z,
+      w,
+      h: w,
+      tex: loader.load(src),
+    })),
+    ...tiled.map((item) => ({ ...item })),
+  ];
+  const broad = loader.load(cali);
+  broad.anisotropy = 4;
+  uniforms.westPhoto = { value: broad };
+  uniforms.cityDetail = { value: broad };
+  uniforms.detailBox = { value: new T.Vector4(-1e7, -1e7, 1, 1) };
+  uniforms.detailZoom = { value: 0 };
+  let current = null;
+  return (camera) => {
+    const { x, z } = camera.position;
+    let best = 24000,
+      next = null;
+    for (const item of cache) {
+      const dx = x - item.x - item.w * 0.5,
+        dz = z - item.z - item.h * 0.5;
+      let d = Math.max(
+        Math.abs(dx) - item.w * 0.5,
+        Math.abs(dz) - item.h * 0.5,
+      );
+      if (item === current) d -= 500;
+      if (d < best) {
+        next = item;
+        best = d;
+      }
+    }
+    if (!next || next === current) return;
+    if (!next.tex && next.L && !next.loading) {
+      const target = next;
+      target.loading = readTiles(target)
+        .then((tex) => {
+          target.tex = tex;
+        })
+        .catch((e) =>
+          console.warn("Local aerial texture unavailable", target.name, e),
+        );
+    }
+    if (!next.tex?.image) return;
+    if (current) current.tex.dispose();
+    current = next;
+    next.tex.anisotropy = 4;
+    uniforms.cityDetail.value = next.tex;
+    uniforms.detailZoom.value = next.L ? 2 ** next.L : 0;
+    const box = uniforms.detailBox.value;
+    if (next.L) box.set(next.left, next.top, next.cols, next.rows);
+    else box.set(next.x, next.z, next.w, next.h);
+  };
+}

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skyport · 北加州实机图集</title>
+<style>
+*{box-sizing:border-box}
+body{background:#0a121b;color:#f2f5f7;font:14px -apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif;margin:0}
+main{max-width:1320px;margin:auto;padding:clamp(14px,2vw,30px)}
+header,aside,nav{display:flex;gap:10px;align-items:center}header{margin-bottom:20px}
+header b{font:800 15px Arial;letter-spacing:4px;color:#ffc56c}
+h1{margin:0 0 0 6px;font-size:19px;font-weight:600}a{color:#ffc56c;text-decoration:none;margin-left:auto}
+section{display:grid;grid-template-columns:minmax(0,1fr) 216px;gap:18px}
+figure{position:relative;margin:0;background:#142332;aspect-ratio:1440/880;border-radius:14px;overflow:hidden}
+img{display:block;width:100%;height:100%;object-fit:contain}
+figcaption{position:absolute;left:18px;bottom:16px;background:#081623da;padding:9px 14px;border-radius:8px;font-weight:600}
+nav{flex-direction:column;justify-content:flex-start;gap:5px;overflow:auto;max-height:min(640px,calc((100vw - 270px)*.612));padding-right:5px;scrollbar-width:thin}
+button{border:1px solid #273947;background:#122432;color:#d5dee6;cursor:pointer;font:inherit;border-radius:8px;min-height:39px;padding:0 15px}
+nav button{width:100%;text-align:left}button:hover{background:#213c50}
+button[aria-current=true]{background:#45331e;border-color:#d99f54;color:#ffd491}
+span,small{font:12px Menlo,monospace;color:#91adbf;margin-right:11px}aside{margin-top:14px}
+p{line-height:1.75;margin:0;color:#a7bdcd;flex:1}small{white-space:nowrap;margin:0}
+@media(max-width:780px){section{display:flex;flex-direction:column;gap:9px}nav{flex-direction:row;max-height:none}nav button{width:auto;white-space:nowrap}aside{flex-wrap:wrap}p{flex-basis:100%}h1{font-size:15px}header b{font-size:12px;letter-spacing:1.4px}figcaption{font-size:12px;bottom:5px;left:6px}}
+</style></head>
+<body><main><header><b>SKYPORT</b><h1>北加州实机图集</h1><a href="../Skyport.html">开始飞行 ↗</a></header>
+<section><div><figure><img id="photo" alt=""><figcaption id="title"></figcaption></figure><aside>
+<p id="caption"></p><button id="back" aria-label="上一张">‹</button><small></small><button id="next" aria-label="下一张">›</button>
+</aside></div><nav aria-label="查看地点"></nav></section>
+</main>
+<script>
+const list=[
+['port','奥克兰港','沿水道看港口的吊机、集装箱和货轮。按 M 选「奥克兰港」可在游戏中飞过这里。'],
+['flightdeck','787-9 进近','风挡前的绿色抬头显示会随飞行状态更新。Y 可以收起显示板。'],
+['map','北加州航图','十座机场。可选择目的地、缩放航图，或在地图上任意位置放下观景点。'],
+['apron','旧金山停机坪','按 1 至 5 可到五个机位前。登机后需要自己松开停机刹车并驶向跑道。'],
+['cockpit','A320neo 驾驶舱','驾驶舱主面板。按 9 看仪表，0 查看顶板，减号查看油门台。'],
+['lineup','28R 跑道','沿 C、C2 滑行道出发，进入跑道对正后按 T 可飞往所选机场。'],
+['climb','离开旧金山','从停机位连续滑行、起飞。机外跟随视角可以拖动环视。'],
+['enroute','内陆航段','从旧金山飞往萨克拉门托。自动航线中可按 V 加速。'],
+['terminal','萨克拉门托机场','两条平行跑道之间是航站楼和停车区。按 M 选机场后点击「机场上空」。'],
+['capital','州议会大厦','俯瞰加州议会大厦和周边街区。'],
+['berkeley','伯克利','主要地标包括校园钟楼和纪念体育场。'],
+['oakland','奥克兰市区','市政厅、街网和梅里特湖。普通房屋按真实位置和朝向做了简化。'],
+['marina','蒙特雷码头','两座栈桥和小艇泊位。水陆边界与码头几何分别处理。'],
+['arrival','蒙特雷进近','从旧金山一路飞到蒙特雷，最后进近阶段的驾驶舱视角。'],
+['touchdown','降落停稳','自动飞行已完成接地和刹停，显示接地时的垂直速度。'],
+['bay','旧金山金融区','金融区高楼、屋顶公园和跨湾大桥。'],
+['bridge','金门海峡','近处是普雷西迪奥公园，桥的另一端是马林县。'],
+['sj','圣何塞','南湾的市区、丘陵和街道。']]
+const nav=document.querySelector('nav'),img=document.querySelector('#photo')
+let current=0
+function display(i){
+ current=(i+list.length)%list.length
+ const [key,name,desc]=list[current]
+ img.src=key+'.jpg';img.alt=name
+ document.querySelector('#title').textContent=name
+ document.querySelector('#caption').textContent=desc
+ document.querySelector('small').textContent=(current+1)+' / '+list.length
+ for(const b of nav.children)b.setAttribute('aria-current',String(+b.dataset.id===current))
+ nav.children[current].scrollIntoView({block:'nearest',inline:'nearest'})
+}
+list.forEach(([id,name],i)=>{const b=document.createElement('button');b.innerHTML='<span>'+String(i+1).padStart(2,'0')+'</span>'+name;b.onclick=()=>display(i);b.dataset.id=i;nav.append(b)})
+document.querySelector('#next').onclick=()=>display(current+1)
+document.querySelector('#back').onclick=()=>display(current-1)
+document.onkeydown=e=>{if(e.key==='ArrowRight')display(current+1);if(e.key==='ArrowLeft')display(current-1)}
+display(0)
+</script></body></html>

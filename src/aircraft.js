@@ -1,3 +1,7 @@
+import { rollingMaterial, noseGuard } from "./aircraft-undercarriage.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { stencils } from "./aircraft-skin.js";
+import { passengerWindows, cutout, flightWindows } from "./aircraft-windows.js";
 import { wingFinish, nacelleFinish, spoiler } from "./aircraft-panels.js";
 import { entry, stairTrim } from "./aircraft-entry.js";
 import { aircraftLights } from "./aircraft-lights.js";
@@ -121,7 +125,33 @@ function bodyShape(a) {
     [2.38, 0.992, 0.988, -1],
     [2.88, 1, 1, -1],
   ].map(([z, w, top, bottom]) => [z * d - L / 2, w, top, bottom]);
-  if (a.i === 2 || a.i === 3) for (let i = 6; i < 13; i++) nose[i][2] += 0.068;
+  // The 737 has a narrower, lower radome; the 787 and A350 have a
+  // continuous rising crown, and the A380 cockpit sits between two decks.
+  for (let i = 0; i < nose.length; i++) {
+    const station = nose[i],
+      s = (station[0] + L * 0.5) / d;
+    const weight = Math.exp(-s * s * 0.702);
+    if (a.i === 1) {
+      station[1] *= 1 - 0.114 * weight;
+      station[2] -= 0.094 * weight;
+      station[3] -= 0.094 * weight;
+    }
+    if (a.i === 2 || a.i === 3) {
+      const smooth = [
+        0, 0, 0, 0, 0.026, 0.077, 0.115, 0.125, 0.119, 0.077, 0.036, 0.022,
+        0.017, 0.006, 0, 0,
+      ];
+      station[2] += smooth[i] * (a.i === 2 ? 1 : 0.81);
+      station[1] *= 1 - 0.045 * weight;
+    }
+    if (a.i === 4) {
+      station[2] -= [
+        0, 0, 0.015, 0.04, 0.051, 0.072, 0.079, 0.059, 0.046, 0.033, 0.015, 0,
+        0, 0, 0, 0,
+      ][i];
+      station[1] *= 1 + 0.048 * weight;
+    }
+  }
   const stations = [
     ...nose.flatMap((pt, j) => {
       if (j === nose.length - 1) return [pt];
@@ -320,12 +350,12 @@ function paint(a, { r, L, d, tall }) {
           panel(
             x * w,
             windowY,
-            ww + 5,
-            hh + 5,
+            ww + 0.55,
+            hh + 0.55,
             ww * 0.54,
             "#f7f9fc",
             "#98a2aa",
-            1.1,
+            0.72,
           );
           panel(x * w, windowY, ww, hh, ww * 0.48, pane, "#4d5c6c", 1.2);
           if (random() > 0.8)
@@ -433,6 +463,8 @@ function paint(a, { r, L, d, tall }) {
               "#485362",
             );
         }
+      stencils(c, a, w, L, d, side);
+      cutout(c, a, w, d, L);
       c.restore();
     }
   });
@@ -444,85 +476,6 @@ function paint(a, { r, L, d, tall }) {
   });
   liveries.set(a.i, material);
   return material;
-}
-function glazing(g, a, { xyz, d, r, L }) {
-  // Map separate wraparound windscreens to the nose stations. The longitudinal
-  // offsets give the 737 its raked windows and the A350 its broad dark mask.
-  const panes = [
-    [
-      [0.999, 0.012],
-      [1.23, 0.012],
-      [1.31, 0.498],
-      [1.105, 0.557],
-    ],
-    [
-      [1.115, 0.586],
-      [1.327, 0.524],
-      [1.614, 0.847],
-      [1.443, 0.994],
-    ],
-    [
-      [1.46, 1.01],
-      [1.636, 0.858],
-      [1.969, 0.974],
-      [1.898, 1.198],
-      [1.66, 1.18],
-    ],
-  ];
-  if (a.i === 1)
-    for (const pane of panes)
-      for (const p of pane) p[0] += (p[0] - 1.15) * 0.055;
-  if (a.i === 3 || a.i === 2)
-    for (const pane of panes) for (const p of pane) p[1] *= 1.05;
-  for (const k of [-1, 1])
-    for (const [j, pane] of panes.entries()) {
-      const center = pane.reduce(
-        ([x, y], [z, t]) => [x + z / pane.length, y + t / pane.length],
-        [0, 0],
-      );
-      const point = ([z, t], off) => xyz(-L * 0.5 + z * d, t * k, off);
-      function patch(scale, offset, c) {
-        const p = pane.map(([z, t]) => [
-          mix(center[0], z, scale),
-          mix(center[1], t, scale),
-        ]);
-
-        for (let i = 0; i < p.length; i++) {
-          const src = p[i],
-            dst = p[(i + 1) % p.length];
-          const div = 5;
-          const at = (u, v) =>
-            point(
-              [
-                mix(center[0], mix(src[0], dst[0], u), v),
-                mix(center[1], mix(src[1], dst[1], u), v),
-              ],
-              offset,
-            );
-          mesh(
-            g,
-            grid(div, div, (m, n) => at(m / div, n / div)),
-            c,
-          );
-        }
-      }
-      patch(a.i === 3 ? 1.23 : 1.039, 0.012, a.i === 3 ? 0x1e2a36 : 0xa5b0b8);
-      patch(0.96, 0.017, 0x19262f);
-      patch(0.883, 0.024, [0x132330, 0x0f2132, 0x132837][j]);
-      if (j === 0) {
-        rod(
-          g,
-          a.i === 3 ? rubber : steel,
-          point([1, 0.018], 0.044),
-          point([1.227, 0.018], 0.044),
-          0.018,
-        );
-        const p = point([1.014, 0.094], 0.044),
-          q = point([1.103, 0.501], 0.044);
-        rod(g, rubber, p, q, 0.012);
-        rod(g, rubber, point([0.91, 0.325], 0.044), q, 0.016);
-      }
-    }
 }
 function fuselage(g, a, simple) {
   const shape = bodyShape(a),
@@ -545,6 +498,7 @@ function fuselage(g, a, simple) {
       ? skin
       : finishMaterial(skin.clone(), shape, "paint", shape.doorSlot),
   );
+  if (!simple) skinMesh.material.alphaTest = 0.5;
   // The one-millimetre radome tip approximates a pole. Orient its normals
   // forward to prevent a radial crease from the extremely small first ring.
   const normals = skinMesh.geometry.attributes.normal;
@@ -561,7 +515,8 @@ function fuselage(g, a, simple) {
     normals.setXYZ(last, left.x, left.y, left.z);
   }
   if (!simple) {
-    glazing(g, a, shape);
+    flightWindows(g, a, shape);
+    passengerWindows(g, a, shape, details[a.i][3]);
     const contour = [
       [-0.18, 0.57, -0.578],
       [-0.14, 0.801, -0.612],
@@ -1198,7 +1153,7 @@ function wheel(parent, x, y, z, R, w, simple) {
       [0.5, 0.57],
       [0.41, 0.461],
     ],
-    24,
+    40,
   );
   for (let dz of [-0.25, -0.08, 0.08, 0.25])
     revolve(
@@ -1208,9 +1163,31 @@ function wheel(parent, x, y, z, R, w, simple) {
         [dz - 0.018, 1.002],
         [dz + 0.018, 1.002],
       ],
-      24,
+      40,
     );
   const k = Math.sign(x);
+  // Balance mark, bead ridges and valve stem turn about the axle, while
+  // the fork and braking assembly stay fixed to the gear leg.
+  box(base, 0xb18b55, 0, 0.723, k * 0.519, 0.038, 0.097, 0.016);
+  box(base, 0x9398a5, 0.041, 0.724, k * 0.521, 0.018, 0.095, 0.014);
+  rod(
+    base,
+    0x777c7f,
+    [0.076, 0.392, k * 0.463],
+    [0.086, 0.391, k * 0.572],
+    0.016,
+    7,
+  );
+  for (const v of [0.77, 0.812])
+    revolve(
+      base,
+      0x2e343b,
+      [
+        [k * 0.511, v],
+        [k * 0.508, v + 0.014],
+      ],
+      26,
+    );
   revolve(
     base,
     0x8798a6,
@@ -1221,7 +1198,7 @@ function wheel(parent, x, y, z, R, w, simple) {
       [k * 0.436, 0.34],
       [k * 0.431, 0],
     ],
-    24,
+    40,
   );
   revolve(
     base,
@@ -1231,26 +1208,72 @@ function wheel(parent, x, y, z, R, w, simple) {
       [k * 0.54, 0.164],
       [k * 0.555, 0],
     ],
-    16,
+    24,
   );
+  revolve(
+    base,
+    0x646e77,
+    [
+      [0.518 * k, 0.143],
+      [0.562 * k, 0.136],
+      [0.576 * k, 0.084],
+    ],
+    20,
+  );
+  revolve(
+    base,
+    0xafbec7,
+    [
+      [0.568 * k, 0.081],
+      [0.585 * k, 0.078],
+      [0.592 * k, 0.023],
+    ],
+    18,
+  );
+  for (let s of [-1, 1])
+    box(base, 0x393c3d, s * 0.103, 0.012, k * 0.563, 0.019, 0.029, 0.034);
   for (let i = 0; i < 9; i++) {
     const angle = (i * PI * 2) / 9;
+    const hubBolt = group(
+      base,
+      0.394 * Math.sin(angle + 0.233),
+      0.394 * Math.cos(angle + 0.233),
+      k * 0.466,
+    );
+    cyl(hubBolt, 0x4d585e, 0, 0, 0, 0.022, 0.022, 0.046, 7).rotation.x =
+      PI * 0.5;
+    cyl(hubBolt, 0xbcc3ca, 0, 0, k * 0.024, 0.016, 0.016, 0.021, 6).rotation.x =
+      PI * 0.5;
+
+    if (i % 2 === 0)
+      cyl(
+        base,
+        0x394451,
+        0.212 * Math.sin(angle),
+        0.212 * Math.cos(angle),
+        k * 0.449,
+        0.021,
+        0.021,
+        0.057,
+        6,
+      ).rotation.x = PI / 2;
     cyl(
       base,
-      0x26323a,
+      0x253039,
       0.312 * Math.sin(angle),
       0.312 * Math.cos(angle),
       k * 0.454,
       0.064,
       0.064,
       0.042,
-      6,
+      10,
     ).rotation.x = PI * 0.5;
   }
 }
 function landingGear(g, a, simple, shape, lights) {
   const gear = group(g),
-    legs = [];
+    legs = [],
+    bogies = [];
   const { H, r, L } = shape;
   for (const k of [-1, 0, 1, ...(a.i === 4 ? [-2, 2] : [])]) {
     const main = k !== 0,
@@ -1280,11 +1303,74 @@ function landingGear(g, a, simple, shape, lights) {
       rod(leg, alloy, [0, radius, axles[0]], [0, radius, axles.at(-1)], 0.162);
     for (const dz of axles) {
       rod(leg, alloy, [-track, radius, dz], [track, radius, dz], 0.139);
+      const axle = group(leg, 0, radius, dz);
       for (const side of [-1, 1])
-        wheel(leg, side * track, radius, dz, radius, wheelWidth, simple);
+        wheel(axle, side * track, 0, 0, radius, wheelWidth, simple);
+      if (!simple) {
+        const rim = bake(axle);
+        rollingMaterial(rim.material, radius);
+        bogies.push({ axle, radius });
+      }
     }
     if (!simple) {
       const h = y * 0.72;
+      for (const side of [-1, 1]) {
+        const x = side * 0.151;
+        cyl(
+          leg,
+          0x3b4650,
+          x,
+          (h + radius) * 0.5,
+          0.15,
+          0.024,
+          0.024,
+          h - radius + 0.16,
+          8,
+        );
+        rod(
+          leg,
+          steel,
+          [x, radius + 0.101, 0.145],
+          [x, radius + 0.163, 0.263],
+          0.029,
+        );
+        const brakeHose = new T.CatmullRomCurve3([
+          new T.Vector3(x, h + 0.12, 0.088),
+          new T.Vector3(x + 0.034 * side, h + 0.003, 0.246),
+          new T.Vector3(x + 0.036 * side, radius + 0.317, 0.347),
+          new T.Vector3(x, radius + 0.079, 0.169),
+          new T.Vector3(x + 0.04 * side, radius + 0.071, 0.078),
+        ]);
+        mesh(leg, new T.TubeGeometry(brakeHose, 15, 0.015, 5, false), graphite);
+        rod(
+          leg,
+          0x49515d,
+          [x, radius + 0.285, -0.088],
+          [x, radius + 0.286, 0.118],
+          0.038,
+        );
+        if (main)
+          for (const dz of axles) {
+            cyl(
+              leg,
+              0x323b43,
+              side * 0.145,
+              radius,
+              dz,
+              0.231,
+              0.231,
+              0.069,
+              18,
+            ).rotation.z = PI / 2;
+            rod(
+              leg,
+              0x2c3034,
+              [x, radius + 0.237, 0.083],
+              [x, radius + 0.194, dz],
+              0.018,
+            );
+          }
+      }
       cyl(leg, white, 0, h + 0.084, 0, 0.198, 0.192, 0.58, 14);
       for (const dy of [-0.219, 0, 0.254]) {
         cyl(leg, alloy, 0, h + dy + 0.084, 0, 0.206, 0.208, 0.044, 14);
@@ -1306,26 +1392,8 @@ function landingGear(g, a, simple, shape, lights) {
         box(leg, 0xc5cdd3, sign * 0.285, h, 0.061, 0.035, 0.755, 0.583);
         rod(leg, alloy, [0, h, 0.034], [-sign * 0.478, h - 0.07, 0.469], 0.053);
       } else {
-        const id = details[a.i][5].slice(1, 4);
-        for (let side of [-1, 1]) {
-          box(leg, white, side * 0.336, y - 0.517, 0, 0.034, 0.462, 0.841);
-          const code = texture(256, 128, (c) => {
-            c.fillStyle = "#ecf2f6";
-            c.fillRect(0, 0, 256, 128);
-            c.fillStyle = "#24374a";
-            c.font = "bold 101px Arial";
-            c.textAlign = "center";
-            c.fillText(id, 128, 99);
-          });
-          const tag = mesh(
-            leg,
-            new T.PlaneGeometry(0.76, 0.382),
-            new T.MeshLambertMaterial({ map: code }),
-            side * 0.355,
-            y - 0.519,
-            0,
-          );
-          tag.rotation.y = (side * PI) / 2;
+        noseGuard(leg, a, y, r, details[a.i][5].slice(1, 4));
+        for (const side of [-1, 1]) {
           lights?.lamp(
             "taxiLight",
             [0.23 * side, h, z - 0.286],
@@ -1357,7 +1425,7 @@ function landingGear(g, a, simple, shape, lights) {
     }
     bake(joint, !simple);
   }
-  return { gear, legs };
+  return { gear, legs, bogies };
 }
 
 let occlusion;
@@ -1617,39 +1685,54 @@ export function aircraft(parent, a, simple = false) {
   }
   if (simple) bake(b, false);
   else finishBatch(b, shape, "tail");
-  const { gear, legs } = landingGear(g, a, simple, shape, lights);
+  const { gear, legs, bogies } = landingGear(g, a, simple, shape, lights);
   if (simple) parkedPrototypes.set(a.i, g.clone());
   let ladder = null;
   if (!simple) {
     g.position.set(a.x, 3, a.z);
     g.rotation.y = PI;
     ladder = stairs(g, a);
-    // Contact shading is attached only while parked. It never follows airborne gear.
+  }
+  // A single batched contact layer follows tyre and nacelle positions while
+  // taxiing. Keep its plane level when the aircraft rotates on the ground.
+  const contact = simple ? null : group(g);
+  if (contact) {
     for (const k of [-1, 1])
       for (const t of details[a.i][2])
         shadow(
-          ladder,
-          k * t * a.span * 0.5 - ladder.position.x,
-          -a.len * 0.107 - ladder.position.z,
-          a.engine * 3.8,
-          a.engine * 5.4,
+          contact,
+          k * t * a.span * 0.5,
+          a.len * (-0.116 + (t - 0.36) * 0.283),
+          a.engine * 3.88,
+          a.engine * 5.52,
         );
-    for (const leg of legs)
-      shadow(
-        ladder,
-        leg.joint.position.x - ladder.position.x,
-        leg.joint.position.z - ladder.position.z,
-        2.32,
-        3.52,
-      );
-    shadow(
-      ladder,
-      -ladder.position.x,
-      -ladder.position.z,
-      a.dia * 2.84,
-      a.len * 1.14,
-    );
+    for (const leg of legs) {
+      const { x, z } = leg.joint.position;
+      shadow(contact, x, z, 2.32, 3.52);
+      for (let k of [-1, 1])
+        shadow(
+          contact,
+          x + k * 0.293,
+          z,
+          0.863,
+          leg.k && a.i > 1 ? 3.72 : 1.31,
+        );
+    }
+    shadow(contact, 0, 0, a.dia * 2.801, a.len * 0.944);
+    const parts = contact.children.map((m) => {
+      m.updateMatrix();
+      return m.geometry.applyMatrix4(m.matrix);
+    });
+    const merged = mergeGeometries(parts, false);
+    contact.clear();
+    const patch = mesh(contact, merged, occlusion);
+    patch.castShadow = patch.receiveShadow = false;
+    for (const geo of parts) geo.dispose();
   }
+  let wheelTurn = 0,
+    lastTick = 0,
+    running = 0,
+    wasGround = false;
   let wingAngle = 0,
     spoilerAngle = 0,
     previousAngle = 0;
@@ -1672,6 +1755,37 @@ export function aircraft(parent, a, simple = false) {
       wingAngle = f ? mix(wingAngle, target, 0.095) : 0;
       for (const { pivot, k } of wingPairs) pivot.rotation.z = k * wingAngle;
       gear.visible = gearPos > 0.025;
+      if (contact) {
+        const pitch = f?.pitch || 0;
+        contact.visible = !f || f.ground;
+        contact.rotation.x = -pitch;
+        contact.position.set(
+          0,
+          a.deck * (1 - Math.cos(pitch)),
+          a.deck * Math.sin(pitch),
+        );
+      }
+      if (f) {
+        const tick = f.simTime || 0,
+          dt = Math.max(0, Math.min(0.62, tick - lastTick));
+        if (tick < lastTick) {
+          wheelTurn = 0;
+          running = 0;
+          wasGround = false;
+        }
+        lastTick = tick;
+        if (f.ground) running = f.speed || 0;
+        else if (!wasGround)
+          running = Math.max(0, running - dt * (gearPos < 0.968 ? 35 : 4.5));
+        wasGround = f.ground;
+        wheelTurn += running * dt;
+      } else {
+        lastTick = wheelTurn = running = 0;
+        wasGround = false;
+      }
+      for (const { axle, radius } of bogies)
+        axle.rotation.x = -(wheelTurn / radius) % (2 * PI);
+
       for (const { joint, k, height } of legs) {
         const t = 1 - gearPos;
         joint.rotation.y =

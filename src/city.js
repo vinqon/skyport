@@ -1,3 +1,6 @@
+import { urbanDetail } from "./city-close.js";
+import { inland } from "./city-inland.js";
+import { boroughs } from "./city-boroughs.js";
 import { foliage } from "./city-foliage.js";
 import * as T from "three";
 import { rng } from "./mesh.js";
@@ -9,7 +12,10 @@ import { bridges } from "./city-bridges.js";
 
 export function buildCity(scene) {
   neighborhoods(scene);
+  urbanDetail(scene);
   landmarks(scene);
+  boroughs(scene);
+  inland(scene);
   bridges(scene);
   foliage(scene);
   const canopy = new T.InstancedMesh(

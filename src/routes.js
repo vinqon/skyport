@@ -1,0 +1,180 @@
+// These are sightseeing paths designed for the game, not published procedures.
+// Route points are in km relative to the SFO origin. Terminal segments are
+// generated in runway axes to keep each simulated glide path lined up.
+const paths = {
+  KOAK: {
+    via: [
+      [-8, -17],
+      [-9, -26],
+      [1, -27],
+      [6, -10],
+      [7, 9],
+    ],
+    side: -1,
+    h: 978,
+  },
+  KSJC: {
+    via: [
+      [-9, -20],
+      [-7, -26],
+      [2, -24],
+      [8, -7],
+      [17, 18],
+      [30, 42],
+    ],
+    side: -1,
+    h: 1310,
+  },
+  KSMF: {
+    via: [
+      [-9, -21],
+      [-4, -35],
+      [19, -48],
+      [36, -59],
+      [66, -82],
+    ],
+    side: 0,
+    h: 2360,
+  },
+  KMRY: {
+    via: [
+      [-10, -7],
+      [-16, -6],
+      [-19, 5],
+      [-13, 26],
+      [-8, 55],
+      [6, 91],
+    ],
+    side: 0,
+    h: 1940,
+  },
+  KSTS: {
+    via: [
+      [-9, -21],
+      [-17, -40],
+      [-26, -60],
+    ],
+    side: 0,
+    h: 1570,
+  },
+  KSCK: {
+    via: [
+      [-9, -21],
+      [-5, -28],
+      [14, -27],
+      [47, -24],
+      [80, -17],
+      [97, -4],
+    ],
+    side: -1,
+    h: 2260,
+  },
+  KMOD: {
+    via: [
+      [-9, -21],
+      [-4, -27],
+      [14, -22],
+      [52, -19],
+      [86, -22],
+      [99, -20],
+    ],
+    side: 0,
+    h: 2340,
+  },
+  KAPC: {
+    via: [
+      [-9, -22],
+      [-5, -34],
+    ],
+    side: 0,
+    h: 1130,
+  },
+  KNUQ: {
+    via: [
+      [-9, -20],
+      [-6, -28],
+      [5, -26],
+      [10, -4],
+      [15, 19],
+      [17, 37],
+    ],
+    side: -1,
+    h: 1400,
+  },
+};
+export const fieldNames = {
+  KSFO: "旧金山",
+  KOAK: "奥克兰",
+  KSJC: "圣何塞",
+  KSMF: "萨克拉门托",
+  KMRY: "蒙特雷",
+  KSTS: "圣罗莎",
+  KSCK: "斯托克顿",
+  KMOD: "莫德斯托",
+  KAPC: "纳帕",
+  KNUQ: "莫菲特",
+};
+const cache = new WeakMap();
+export function trip(r) {
+  if (cache.has(r)) return cache.get(r);
+  const spec = paths[r.code];
+  let path, alt;
+  if (!spec) {
+    path = [
+      [-8950, -21250],
+      [-9050, -27400],
+      [2500, -25400],
+      [9500, -12200],
+      r.at(-16500, 12200),
+      r.at(-16500, 0),
+      r.at(-4500, 0),
+    ];
+    alt = 945;
+  } else {
+    path = spec.via.map(([x, z]) => [x * 1000, z * 1000]);
+    if (spec.side) path.push(r.at(-18000, 13000 * spec.side));
+    path.push(r.at(-17200), r.at(-4500));
+    alt = spec.h;
+  }
+  const remain = path.map(() => 0);
+  for (let j = path.length - 1; j >= 0; j--) {
+    const next = path[j + 1] || [r.x, r.z];
+    remain[j] =
+      (remain[j + 1] || 0) +
+      Math.hypot(next[0] - path[j][0], next[1] - path[j][1]);
+  }
+  const out = {
+    path,
+    alt,
+    remain,
+    km: Math.round(
+      (remain[0] + Math.hypot(path[0][0] - 1574, path[0][1] - 717)) / 1000,
+    ),
+  };
+  cache.set(r, out);
+  return out;
+}
+export function legTitle(f) {
+  if (f.ground) return "起飞滑跑";
+  if (f.leg === undefined) return "离场爬升";
+  if (f.r.code === "KSFO")
+    return [
+      "飞往金门大桥",
+      "飞越金门海峡",
+      "旧金山市区北侧",
+      "沿东湾南下",
+      "飞往进近点",
+      "准备转向",
+      "对准 28R 跑道",
+    ][f.leg];
+  const { path, remain } = trip(f.r),
+    [x, z] = path[f.leg];
+  const left = remain[f.leg] + Math.hypot(x - f.x, z - f.z);
+  if (f.leg === path.length - 1) return "截获 " + f.r.id + " 下滑线";
+  return (
+    (f.alt < f.y - 42 ? "下降" : "航段 " + (f.leg + 1) + " / " + path.length) +
+    "　余程 " +
+    (left / 1000).toFixed(1) +
+    " km"
+  );
+}

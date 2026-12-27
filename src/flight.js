@@ -1,3 +1,4 @@
+import { trip } from "./routes.js";
 import { systems, powerStep, syncPanel, resetSelection } from "./avionics.js";
 // SI units. +x east, +z south. True heading clockwise from north.
 export const rad = Math.PI / 180,
@@ -492,7 +493,7 @@ export function step(f, u, dt, env) {
   if (Math.max(Math.abs(f.x), Math.abs(f.z)) > 792000)
     return fail("已飞出模拟区域");
   if (f.ground || f.y <= floor) {
-    if (floor <= 0) return fail("撞击水面");
+    if (floor <= 0 || env.water?.(f.x, f.z)) return fail("撞击水面");
     if (floor > f.y + 1.2) return fail("撞击地形");
     if (!f.ground) {
       let runway = env.runway(f.x, f.z);
@@ -528,15 +529,7 @@ export function step(f, u, dt, env) {
 // A continuous sightseeing circuit. The pilot supplies the same attitude, power
 // and configuration commands available to manual flight, without moving the aircraft.
 export function tourRoute(r) {
-  return [
-    [-8950, -21250],
-    [-9050, -27400],
-    [2500, -25400],
-    [9500, -12200],
-    r.at(-16500, 12200),
-    r.at(-16500, 0),
-    r.at(-4500, 0),
-  ];
+  return trip(r).path;
 }
 export function tourPilot(f) {
   if (f.crash || f.landed || f.autopilot === "app") return {};
@@ -544,9 +537,11 @@ export function tourPilot(f) {
   if (f.ground || f.y < 115) {
     f.throttle = 1;
     if (f.ground) {
-      const [, cross] = f.r.local(f.x, f.z);
+      const departure = f.departure || f.r;
+      const [, cross] = departure.local(f.x, f.z);
       const correction =
-        wrap(f.r.h - f.h) - Math.atan2(cross, Math.max(42, f.speed * 2.1));
+        wrap(departure.h - f.h) -
+        Math.atan2(cross, Math.max(42, f.speed * 2.1));
       return {
         roll: clamp(correction * 2, -0.36, 0.36),
         pitch: f.ias >= f.a.vr && f.pitch < 10.4 * rad ? 1 : 0,
@@ -558,20 +553,35 @@ export function tourPilot(f) {
   if (!f.autopilot) engage(f, "tour");
   f.gear = false;
   if (f.ias > 97) f.flaps = 0;
-  const route = tourRoute(f.r);
+  const { path: route, alt, remain } = trip(f.r);
   f.leg ??= 0;
   let [x, z] = route[f.leg];
   let dist = Math.hypot(x - f.x, z - f.z);
   if (
     f.leg < route.length - 1 &&
-    dist < (f.leg === 0 ? 800 : f.leg === 5 ? 2200 : 3050)
+    dist < (f.leg === 0 ? 800 : f.leg === route.length - 2 ? 2250 : 3050)
   ) {
     f.leg++;
     [x, z] = route[f.leg];
   }
   f.course = Math.atan2(x - f.x, f.z - z);
-  f.alt = f.leg < 5 ? 945 : 852;
-  f.target = f.leg < 5 ? 115 : 97;
-  if (f.leg === 6 && approachData(f).s > -13800) engage(f, "app");
+  const left = remain[f.leg] + Math.hypot(x - f.x, z - f.z);
+  const sfo = f.r.code === "KSFO";
+  f.alt = sfo
+    ? f.leg < 5
+      ? 945
+      : 852
+    : Math.min(alt, f.r.y + Math.max(850, (left - 2000) * 0.051));
+  f.target = sfo
+    ? f.leg < 5
+      ? 115
+      : 97
+    : left < 25000
+      ? 97
+      : left < 44000 || f.y < 900
+        ? 115
+        : 142;
+  if (f.leg === route.length - 1 && approachData(f).s > -13800)
+    engage(f, "app");
   return {};
 }

@@ -1,3 +1,6 @@
+import { points, chartMarkup, openChart } from "./chart.js";
+import { fieldNames, legTitle } from "./routes.js";
+let chartState;
 import { turn } from "./avionics.js";
 import { caption, isDial } from "./panels.js";
 let focus = 0,
@@ -12,7 +15,7 @@ let cleanView = false,
   zoom = 1,
   nav,
   guideVisible = true,
-  shadowTime = -1;
+  sun;
 import * as T from "three";
 import {
   rad,
@@ -26,17 +29,8 @@ import {
   air,
   approachData,
   tourPilot,
-  tourRoute,
 } from "./flight.js";
-import {
-  world,
-  env,
-  blocked,
-  height,
-  strips,
-  destinations,
-  data,
-} from "./world.js";
+import { world, env, blocked, height, destinations, data } from "./world.js";
 import { airport } from "./airport.js";
 import { stairPos } from "./aircraft.js";
 import { heading } from "./instruments.js";
@@ -67,7 +61,7 @@ let W,
   destination = destinations[0];
 const key = new Set(),
   held = (k) => +key.has(k);
-const airports = ["旧金山", "奥克兰", "圣何塞"];
+
 let audio,
   volume,
   motor,
@@ -174,6 +168,7 @@ function changeView(n) {
   render.shadowMap.needsUpdate = true;
 }
 function position(i, start = false) {
+  document.body.classList.remove("combiner");
   $("view").hidden = true;
   expanded = false;
   showArrows(null, false);
@@ -187,6 +182,8 @@ function position(i, start = false) {
     p.g.rotation.set(0, Math.PI, 0);
     p.g.visible = p.stairs.visible = p.gear.visible = true;
   }
+  sun.position.set(-255, 280, -620);
+  sun.target.position.set(-540, 0, -830);
   flight = null;
   station(0);
   rate = 1;
@@ -208,12 +205,22 @@ function cityFlight(site = "city") {
   const f = flight;
   f.ground = false;
   f.airtime = 60;
-  const [x, z, y, h, label] =
-    site === "bridge"
-      ? [-8410, -20120, 298, -0.375, "金门大桥"]
-      : site === "sj"
-        ? [45600, 36200, 515, -0.55, "圣何塞"]
-        : [-2370, -17210, 395, 0.264, "旧金山市区"];
+  let target = points[site];
+  if (site === "terminal") {
+    const [x, z] = destination.at(-2200, 870);
+    const [X, Z] = destination.at(destination.len * 0.62);
+    target = {
+      x,
+      z,
+      y: destination.y + 518,
+      h: Math.atan2(X - x, z - Z),
+      label: fieldNames[destination.code] + "机场",
+    };
+  } else if (site === "drop") target = chartState.pin();
+  const { x, z, h, label } = target;
+  let y = target.y || height(x, z) + 660;
+  for (let l = 0; l < 8600; l += 125)
+    y = Math.max(y, height(x + l * Math.sin(h), z - l * Math.cos(h)) + 205);
   Object.assign(f, { x, z, y, h });
   f.speed = 121;
   f.ias = 117;
@@ -240,18 +247,24 @@ function beginTour() {
     notify("先从机位滑到 28R，沿中心线对正，再按 T 开始环飞", 4);
     return;
   }
-  flight.r = destination = destinations[0];
+  flight.departure = destinations[0];
+  flight.r = destination;
   flight.tour = true;
-  notify("湾区环飞已开始　·　V 加速　·　C 机外观察　·　方向键随时接管", 6);
+  notify(
+    "自动飞往" +
+      fieldNames[destination.code] +
+      "　·　V 加速　·　方向键可随时接管",
+    5,
+  );
 }
 function board(a, mode = "stand", cold = false) {
   render.shadowMap.needsUpdate = true;
 
-  destination =
-    mode === "stand" || mode === "runway" ? destinations[0] : destination;
-  flight = create(a, destination, mode);
+  flight = create(a, mode === "stand" ? destinations[0] : destination, mode);
+  flight.r = destination;
   acc = 0;
   key.clear();
+  document.body.classList.toggle("combiner", a.i === 2);
   $("view").hidden = false;
   changeView(0);
   expanded = false;
@@ -393,11 +406,29 @@ function fly(dt) {
   if (nav?.phase === "C2" && nav.hold < 24 && nav.hold > -5 && f.speed < 0.25)
     f.checked = true;
   showArrows(f, !cleanView && guideVisible && nav && !nav.onStrip && !f.tour);
-  if (view !== 0 && f.ground && elapsed - shadowTime > 0.08 && f.speed > 0.1) {
+  if (!f.tour && rate > 4) rate = 1;
+  // Keep the high-resolution sun frustum around the visible aircraft. Do
+  // not leave a stale silhouette at the gate or on the runway after rotation.
+  if (
+    view !== 0 &&
+    view !== 7 &&
+    (f.agl < 170 || render.shadowMap.needsUpdate)
+  ) {
+    if (f.speed > 0.08 || render.shadowMap.needsUpdate) {
+      sun.position.set(f.x + 285, f.y + 280, f.z + 210);
+      sun.target.position.set(f.x, f.y, f.z);
+      render.shadowMap.needsUpdate = true;
+    }
+  } else if (
+    f.agl >= 170 &&
+    sun.target.position.y < 200 &&
+    view !== 0 &&
+    view !== 7
+  ) {
+    sun.target.position.set(f.x, f.y + 400, f.z);
+    sun.position.set(f.x + 285, f.y + 680, f.z + 210);
     render.shadowMap.needsUpdate = true;
-    shadowTime = elapsed;
   }
-
   f.fanAngle =
     ((f.fanAngle || 0) + dt * rate * (5 + f.power * 31)) % (Math.PI * 2);
   p.configure(f.gearPos, f.flapPos, f.fanAngle, f);
@@ -424,6 +455,10 @@ function action(code) {
   }
   if (panel) {
     if ((code === "KeyM" || code === "Slash") && !flight?.crash) show("");
+    return;
+  }
+  if (code === "KeyY" && flight?.a.i === 2 && !view) {
+    flight.systems.hudStowed = !flight.systems.hudStowed;
     return;
   }
   if (code === "KeyU") {
@@ -511,7 +546,7 @@ function action(code) {
       notify("襟翼 " + f.flaps);
       break;
     case "KeyV":
-      rate = rate === 4 ? 1 : rate * 2;
+      rate = rate >= (f.tour ? 16 : 4) ? 1 : rate * 2;
       notify("模拟速度 ×" + rate);
       break;
     case "KeyH":
@@ -811,23 +846,16 @@ function drawFlight(f) {
     nav.sRunway < 600 &&
     !f.park
   )
-    line += "　·　T 环飞";
+    line +=
+      destination === destinations[0]
+        ? "　·　T 环飞"
+        : "　·　T 飞往" + fieldNames[destination.code];
   if (f.tour && !f.landed && f.autopilot !== "app")
     line =
-      "湾区环飞　·　" +
-      (f.ground
-        ? "起飞滑跑"
-        : f.leg === undefined
-          ? "爬升"
-          : [
-              "飞往金门大桥",
-              "飞越金门海峡",
-              "旧金山市区北侧",
-              "沿东湾南下",
-              "飞往进近点",
-              "准备转向",
-              "对准 28R 跑道",
-            ][f.leg]) +
+      fieldNames[f.r.code] +
+      (f.r === destinations[0] ? "环飞" : " " + f.r.id) +
+      "　·　" +
+      legTitle(f) +
       "　·　V 加速";
   if (f.landed && f.landed.hard && f.speed < 1)
     line = "重着陆　·　接地 " + f.landed.vs.toFixed(2) + " m/s　·　J 返回机坪";
@@ -848,6 +876,16 @@ function drawFlight(f) {
   if (!f.ground && f.flaps > 0 && v > [0, 238, 215, 185][f.flaps] && !f.stall)
     line = "襟翼超速　·　按 F 循环至 0";
   if (!f.ground && f.mach > a.mmo) line = "超速　·　按 S 减小推力";
+  if (f.landed && f.park)
+    line =
+      fieldNames[f.landed.runway.code] +
+      "　·　" +
+      (f.landed.hard ? "重着陆" : "已停稳") +
+      "　·　" +
+      (f.distance / 1000).toFixed(1) +
+      " 公里　·　接地 " +
+      f.landed.vs.toFixed(2) +
+      " m/s　·　J 返回机坪";
   $("flight").textContent = (rate !== 1 ? "×" + rate + "　" : "") + line;
   if (f.park && f.ground && !f.systems.bus)
     $("flight").textContent = "无供电　·　按 0 查看顶板，接通 BATTERY";
@@ -913,112 +951,13 @@ function drawFlight(f) {
     );
   }
 }
-function chart() {
-  const canvas = $("chart"),
-    ctx = canvas.getContext("2d");
-  const f = flight || player;
-  let distant = Math.max(Math.abs(f.x), Math.abs(f.z)) > 52000;
-  const ratio = distant
-    ? Math.min(650 / (Math.abs(f.x) + 65000), 295 / (Math.abs(f.z) + 60000))
-    : 0.0055;
-  const X = (x) => (distant ? 395 + (x - f.x * 0.5) * ratio : 302 + x * ratio);
-  const Z = (z) => (distant ? 174 + (z - f.z * 0.5) * ratio : 155 + z * ratio);
-  const im = ctx.createImageData(770, 360);
-  for (let y = 0; y < 360; y++)
-    for (let x = 0; x < 770; x++) {
-      let v = height((x - X(0)) / ratio, (y - Z(0)) / ratio);
-      im.data.set(
-        v <= 0.01
-          ? [22, 57, 77, 255]
-          : [45 + v * 0.045, 79 + v * 0.05, 79 + v * 0.03, 255],
-        4 * (770 * y + x),
-      );
-    }
-  ctx.putImageData(im, 0, 0);
-  ctx.save();
-  ctx.scale(2, 2);
-  ctx.drawImage(canvas, 0, 0, 770, 360, 0, 0, 770, 360);
-  ctx.strokeStyle = "#ffffff14";
-  ctx.lineWidth = 0.5;
-  for (let i = 0; i < 770; i += 40) {
-    ctx.beginPath();
-    ctx.moveTo(i, 0);
-    ctx.lineTo(i, 360);
-    ctx.stroke();
-  }
-  for (let i = 0; i < 360; i += 40) {
-    ctx.beginPath();
-    ctx.moveTo(0, i);
-    ctx.lineTo(770, i);
-    ctx.stroke();
-  }
-  ctx.font = "600 13px Menlo, monospace";
-  ctx.fillStyle = "#fff";
-  ctx.fillText("N ↑", 16, 24);
-  for (const r of strips) {
-    ctx.strokeStyle = "#bdcdd3";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(X(r.x), Z(r.z));
-    let [x, z] = r.at(r.len);
-    ctx.lineTo(X(x), Z(z));
-    ctx.stroke();
-  }
-  destinations.forEach((r, i) => {
-    const chosen = r === destination;
-    ctx.fillStyle = chosen ? "#ffc558" : "#d6e6ed";
-    ctx.fillText(
-      airports[i] + "  " + r.code + " · " + r.id,
-      X(r.x) + 12,
-      Z(r.z) - 6,
-    );
-    if (chosen && f.tour) {
-      ctx.setLineDash([5, 4]);
-      ctx.strokeStyle = "#ffc558";
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(X(r.x), Z(r.z));
-      for (const [x, z] of tourRoute(r)) ctx.lineTo(X(x), Z(z));
-      ctx.closePath();
-      ctx.stroke();
-      ctx.setLineDash([]);
-    } else if (chosen) {
-      ctx.setLineDash([5, 5]);
-      ctx.strokeStyle = "#ffc558";
-      ctx.lineWidth = 1.3;
-      ctx.beginPath();
-      ctx.moveTo(X(f.x), Z(f.z));
-      for (let s of [-10000, 0]) {
-        const [x, z] = r.at(s);
-        ctx.lineTo(X(x), Z(z));
-      }
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
-  });
-  if (!distant) {
-    ctx.fillStyle = "#c2d6d9";
-    ctx.fillText("金门大桥", X(-9100) - 64, Z(-21800));
-    ctx.fillText("市中心", X(-2110) + 6, Z(-18845));
-  }
-  ctx.translate(X(f.x), Z(f.z));
-  ctx.rotate(f.h);
-  ctx.beginPath();
-  ctx.moveTo(0, -10);
-  ctx.lineTo(7, 8);
-  ctx.lineTo(0, 4);
-  ctx.lineTo(-7, 8);
-  ctx.closePath();
-  ctx.fillStyle = "#6effbf";
-  ctx.fill();
-  ctx.restore();
-}
 function show(name) {
   panel = name;
   releasePointer();
   key.clear();
   drag = false;
   $("screen").hidden = !name;
+  $("screen").classList.toggle("atlas", name === "map");
   if (!name) {
     last = performance.now();
     return;
@@ -1057,11 +996,11 @@ function show(name) {
         ["E", "在梯口登机，也可以走上舷梯"],
         ["R / N", "展开滑行图 / 开关绿色路线"],
         ["I", "切换地面推力限速"],
-        ["T", "对正 28R 后接通自动环飞"],
+        ["T", "对正 28R 后飞往所选机场"],
         ["B", "停机刹车开关"],
         ["空格 / X", "刹车 / 反推"],
         ["J", "停稳后返回停机坪"],
-        ["M / Esc", "航图 / 暂停与重置"],
+        ["M / Esc", "选目的地或观景点 / 暂停与重置"],
       ]) +
       controls("驾驶与飞行辅助", [
         ["W / S", "增加 / 减少推力"],
@@ -1069,41 +1008,17 @@ function show(name) {
         ["A / D", "地面转向，空中左右倾斜"],
         ["Q / E", "滑行微调 / 空中方向舵"],
         ["G / F", "起落架 / 襟翼循环 0 到 3"],
-        ["C / V", "循环视角 / 调整模拟速度"],
+        ["C / V", "切换视角 / 自动航线最高 16 倍速"],
         ["1 – 8", "选择视角，滚轮缩放"],
         ["U", "隐藏或恢复界面与箭头"],
+        ["Y", "折叠或展开 787 抬头显示器"],
         ["H", "自动驾驶，按仪表目标值飞行"],
         ["L", "重置到目标跑道前 8 公里"],
         ["P", "自动进近与刹停，移动方向键接管"],
       ]) +
       "</section><p>登机后按 B 松刹车，W 增加推力，A、D 手动转弯。沿绿色箭头滑到 C，直行约两公里，右转进入 C2，按住空格在等待线前停下。确认跑道空闲后松开空格，按 W 滑入，右转至真航向 298°。对正后滑行限速自动解除，按住 W 加至全推力。等空速达到提示值，按住 ↓ 约两秒，机头抬到 10° 左右就松开。离地后收起落架，加速后收襟翼。按 H 可平飞，按 A 或 D 转弯后要反向操作回正。</p><p>降落时先在航图选机场。按 L 练习手飞，或再按 P 观察自动降落。手飞时用推力稳住速度，沿 3° 下滑，离地约 10 米收推力并轻抬机头，接地后刹车。以上仅适用于本游戏。</p>";
   } else if (name === "map") {
-    const p = f || player,
-      [x, z] = destination.at(-10000);
-    const aim = Math.atan2(x - p.x, p.z - z);
-    html =
-      title("BAY AREA   /   TRUE NORTH", "湾区航图") +
-      '<canvas id="chart" width="1540" height="720"></canvas><div id="list">' +
-      destinations
-        .map((r, i) =>
-          button("dest" + i, airports[i] + " " + r.id, r === destination),
-        )
-        .join("") +
-      (f
-        ? button("final", "练习降落") +
-          button("city", "市区上空") +
-          button("bridge", "金门大桥") +
-          button("sj", "圣何塞市区")
-        : "") +
-      "</div><p>黄色虚线经过跑道前方 10 公里的进近点。飞往该点的真航向为 " +
-      heading(aim) +
-      "°，距离 " +
-      (Math.hypot(x - p.x, z - p.z) / 1000).toFixed(1) +
-      " 公里。抵达后对准 " +
-      heading(destination.h) +
-      "°，目标海拔约 " +
-      Math.round((destination.y + 539) * ft) +
-      ' 英尺，按 P 接通自动进近。</p><small>地图 © <a target="_blank" href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · OurAirports · Mapzen Terrain Tiles · USGS / USDA NAIP · NOAA</small>';
+    html = chartMarkup(destination, f);
   } else if (name === "crash") {
     const b = f.crash;
     html =
@@ -1147,27 +1062,34 @@ function show(name) {
       "</div>";
   $("content").innerHTML = html;
   $("close").hidden = name === "crash";
-  if (name === "map") chart();
+  if (name === "map")
+    chartState = openChart(destination, f || player, (i) => chooseAirport(i));
 }
-$("content").onclick = (e) => {
-  const a = e.target.dataset.action;
-  if (!a) return;
-  if (a.startsWith("dest")) {
-    destination = destinations[+a.slice(-1)];
+function chooseAirport(i) {
+  const next = destinations[i];
+  if (next !== destination) {
+    destination = next;
     if (flight) {
       flight.tour = false;
+      flight.leg = undefined;
       flight.r = destination;
-      if (flight.autopilot === "app" || flight.autopilot === "tour")
-        engage(flight, "");
+      rate = 1;
+      if (["tour", "app"].includes(flight.autopilot)) engage(flight, "");
     }
-    show("map");
-    return;
   }
+  show("map");
+}
+$("content").onclick = (e) => {
+  const a = e.target.closest("button")?.dataset.action;
+  if (!a) return;
+  if (a.startsWith("dest")) return chooseAirport(+a.slice(4));
+  if (["closer", "further", "fit", "allFields"].includes(a))
+    return chartState.command(a);
   if (a === "help") {
     show("help");
     return;
   }
-  if (["city", "bridge", "sj"].includes(a)) cityFlight(a);
+  if (points[a] || a === "drop" || a === "terminal") cityFlight(a);
   if (a === "cold") board(flight.a, "stand", true);
   if (a === "walk") position(flight.a.i);
   if (a === "stand" || a === "final") board(flight.a, a);
@@ -1387,7 +1309,7 @@ function frame(now) {
       if (flight) fly(0);
     }
     if (notice < elapsed) $("toast").hidden = true;
-    updateSky(camera, elapsed);
+    updateSky(camera, elapsed, flight);
     render.render(scene, camera);
     if (flight && !view)
       deck.draw(
@@ -1433,7 +1355,7 @@ function init() {
   scene.fog = new T.FogExp2(0xc4dae7, 0.000046);
   camera = new T.PerspectiveCamera(60, 1, 0.12, 430000);
   scene.add(new T.HemisphereLight(0xe1eeff, 0xb7abb0, 1.56));
-  const sun = new T.DirectionalLight(0xffeed7, 2.36);
+  sun = new T.DirectionalLight(0xffeed7, 2.36);
   sun.position.set(-255, 280, -620);
   sun.target.position.set(-540, 0, -830);
   scene.add(sun, sun.target);

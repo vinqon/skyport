@@ -1,19 +1,34 @@
+import { mappedWater, shoreShader } from "./hydrology.js";
+import { addFieldPhotos } from "./field-imagery.js";
+import {
+  regionHeight,
+  heightShader,
+  regionImages,
+  westTexture,
+} from "./city-region.js";
+import fieldPlans from "../data/field-plans.json";
+import { regional, levelAirport, gradingShader } from "./fields.js";
 import { atmosphere, reflections } from "./daylight.js";
 import * as T from "three";
 import { unzlibSync } from "fflate";
 import { clamp, runways, fleet } from "./flight.js";
 import { V, rng, texture } from "./mesh.js";
 import data from "../data/bay.json";
-import parkMap from "../data/city-presidio.png";
-import cityCore from "../data/city-core.png";
-import sjRoads from "../data/city-sj.png";
-import roads from "../data/streets.png";
+
 import close from "../data/terrain10.bin";
 import relief from "../data/city-relief.bin";
 import { aerialLayers, terrainSurface } from "./city-surface.js";
 import far from "../data/terrain7.bin";
-export const strips = runways(data.runways),
-  destinations = [strips[8], strips[4], strips[16]];
+export const strips = [
+    ...runways(data.runways),
+    ...regional.flatMap((field) => field.strips),
+  ],
+  destinations = [
+    strips[8],
+    strips[4],
+    strips[16],
+    ...regional.map((field) => field.r),
+  ];
 export { data };
 const decode = (s) =>
   new Int16Array(
@@ -120,9 +135,16 @@ function sample(d, x, z, n = 1601) {
   );
 }
 export function height(x, z) {
+  const y = levelAirport(x, z, baseHeight(x, z)),
+    water = mappedWater(x, z);
+  if (water === undefined) return y;
+  return water ? (y < 5 ? 0 : y) : Math.max(0.6, y);
+}
+function baseHeight(x, z) {
   const r = Math.max(Math.abs(x), Math.abs(z));
   if (r > 799000) return 0;
-  if (r > 99000) return Math.max(0, sample(region, x / 1000, z / 1000));
+  if (r > 99000)
+    return Math.max(0, regionHeight(x, z, sample(region, x / 1000, z / 1000)));
   const t = clamp((r - 94000) / 5000, 0, 1);
   const fine = Math.max(Math.abs(x - 2000), Math.abs(z + 11000));
   if (fine <= 19000)
@@ -132,6 +154,7 @@ export function height(x, z) {
     );
   let v = sample(local, x / 125, z / 125);
   if (t > 0) v = v * (1 - t) + t * sample(region, x / 1000, z / 1000);
+  v = regionHeight(x, z, v);
   if (fine < 20000) {
     const k = (20000 - fine) / 1000;
     v =
@@ -144,7 +167,10 @@ const pavement = new Set();
 function keyP(x, z) {
   return Math.floor(x / 5) + 10000 * Math.floor(z / 5);
 }
-for (const path of data.taxiway) {
+for (const path of [
+  ...data.taxiway,
+  ...Object.values(fieldPlans).flatMap((p) => p.ways.map((a) => a[1])),
+]) {
   for (let j = 1; j < path.length; j++) {
     const [x, z] = path[j - 1],
       [X, Z] = path[j];
@@ -152,11 +178,14 @@ for (const path of data.taxiway) {
     for (let i = 0; i < count; i++) {
       const centre = keyP(x + ((X - x) * i) / count, z + ((Z - z) * i) / count);
       for (let u = -3; u <= 3; u++)
-        for (let v = -3; v <= 3; v++) pavement.add(centre + u + v * 10000);
+        for (let v = -3; v <= 3; v++) pavement.add(centre + u + v * 400000);
     }
   }
 }
-for (const p of data.apron) {
+for (const p of [
+  ...data.apron,
+  ...Object.values(fieldPlans).flatMap((p) => p.aprons),
+]) {
   const xs = p.map((a) => a[0]),
     zs = p.map((a) => a[1]);
   const X = Math.max(...xs),
@@ -168,12 +197,18 @@ for (const p of data.apron) {
 export const env = {
   height,
   runway,
+  water: mappedWater,
   // The special north apron exits join mapped taxiways at C. Grass and
   // overrun ground do not provide normal rolling friction.
   rough(x, z) {
     if (runway(x, z, 7)) return false;
     if (x >= -763 && x <= -266 && z >= -890 && z <= -460) return false;
-    if (!inside(x, z, data.boundary)) return true;
+    if (
+      Math.abs(x) < 2600 &&
+      Math.abs(z) < 2200 &&
+      !inside(x, z, data.boundary)
+    )
+      return true;
     return !pavement.has(keyP(x, z));
   },
   hit(f) {
@@ -244,17 +279,18 @@ export function world(scene) {
   noiseTex.needsUpdate = true;
   const uniforms = {
     ...aerialLayers(),
+    airframe: { value: new T.Vector4(0, 0, 0, 0) },
+    orientation: { value: new T.Vector4(0, 0, 0, 0) },
+    westHeights: { value: westTexture(heightMap) },
     fineMap: { value: heightMap(hills, 1281) },
     noiseTex: { value: noiseTex },
     sun: { value: V(0.67, 0.57, 0.42).normalize() },
     time: { value: 0 },
     nearMap: { value: heightMap(local) },
     farMap: { value: heightMap(region) },
-    park: { value: new T.TextureLoader().load(parkMap) },
-    coreMap: { value: new T.TextureLoader().load(cityCore) },
-    sjStreets: { value: new T.TextureLoader().load(sjRoads) },
-    streets: { value: new T.TextureLoader().load(roads) },
   };
+  const updateRegion = regionImages(uniforms);
+  const updateAirfields = addFieldPhotos(uniforms);
   reflections(scene);
   const sky = new T.Mesh(
     new T.SphereGeometry(360000, 36, 20),
@@ -279,7 +315,8 @@ export function world(scene) {
       vertexShader: `
  #include <common>
  #include <logdepthbuf_pars_vertex>
- uniform sampler2D nearMap,farMap,fineMap;
+ uniform sampler2D nearMap,farMap,fineMap,westHeights,shadeAtlas;
+ ${shoreShader}
  varying vec3 v;
  varying float el;
  void main(){
@@ -290,7 +327,12 @@ export function world(scene) {
  vec2 fp=p-vec2(2000.,-11000.);
  float fd=max(abs(fp.x),abs(fp.y));
  el=mix(texture2D(nearMap,.5+p/(125.*1601.)).r,texture2D(farMap,.5+p/(1000.*1601.)).r,clamp((r-94000.)/5000.,0.,1.));
+ ${heightShader}
  el=mix(el,texture2D(fineMap,.5+fp/(31.25*1281.)).r,clamp((20000.-fd)/1000.,0.,1.));
+ ${gradingShader}
+ float land=landAt(p,el);
+ if(land<.5&&el<5.)el=min(0.,el);
+ if(land>=.5)el=max(.6,el);
  v=vec3(p.x,max(0.,el)-dot(off,off)/12742000.,p.y);
  gl_Position=projectionMatrix*viewMatrix*vec4(v,1.);
  #include <logdepthbuf_vertex>
@@ -331,7 +373,18 @@ export function world(scene) {
     }
   });
   const clouds = groupClouds(scene, cloudtex, random);
-  return (camera, time) => {
+  return (camera, time, f) => {
+    if (f && f.agl < 250) {
+      uniforms.airframe.value.set(f.x, f.z, f.y + f.a.deck, f.a.len);
+      uniforms.orientation.value.set(
+        Math.sin(f.h),
+        -Math.cos(f.h),
+        f.a.span * 0.5,
+        Math.cos(f.bank),
+      );
+    } else uniforms.airframe.value.w = 0;
+    updateRegion(camera);
+    updateAirfields(camera);
     sky.position.copy(camera.position);
     uniforms.time.value = time;
     clouds.position.set(
