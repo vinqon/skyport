@@ -1,3 +1,4 @@
+import { packedBytes } from "./packed.js";
 import { paintSteiner, isSteiner } from "./city-block-steiner.js";
 import tones from "../data/city-block-tones.bin";
 import * as T from "three";
@@ -17,8 +18,8 @@ const span = 800;
 // Decode the survey once. Physical footprints are always registered, even
 // when a district is outside visual range. A shared ring serves both systems.
 function survey(omit) {
-  const raw = unzlibSync(Uint8Array.from(atob(blocks), (c) => c.charCodeAt(0)));
-  const hint = unzlibSync(Uint8Array.from(atob(tones), (c) => c.charCodeAt(0)));
+  const raw = unzlibSync(packedBytes(blocks));
+  const hint = unzlibSync(packedBytes(tones));
   let rec = 0;
   const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
   const i16 = (i) => view.getInt16(i, true);

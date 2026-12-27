@@ -1,3 +1,4 @@
+import { packedBytes } from "./packed.js";
 import { streets } from "./city-streets.js";
 import * as T from "three";
 import { unzlibSync } from "fflate";
@@ -5,9 +6,7 @@ import districtData from "../data/city-boroughs.bin";
 import { face, group, box, rod, cyl, sphere, bake, slab, rng } from "./mesh.js";
 import { height, obstacle, blocked } from "./world.js";
 const districts = JSON.parse(
-  new TextDecoder().decode(
-    unzlibSync(Uint8Array.from(atob(districtData), (c) => c.charCodeAt(0))),
-  ),
+  new TextDecoder().decode(unzlibSync(packedBytes(districtData))),
 );
 const ivory = 0xe5d4ba,
   glass = 0x466173,

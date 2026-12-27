@@ -1,3 +1,4 @@
+import { packedBytes } from "./packed.js";
 import {
   evening,
   darkness,
@@ -42,10 +43,7 @@ export const strips = [
     ...regional.map((field) => field.r),
   ];
 export { data };
-const decode = (s) =>
-  new Int16Array(
-    unzlibSync(Uint8Array.from(atob(s), (c) => c.charCodeAt(0))).buffer,
-  );
+const decode = (s) => new Int16Array(unzlibSync(packedBytes(s)).buffer);
 const local = decode(close),
   region = decode(far),
   hills = decode(relief);

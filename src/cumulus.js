@@ -1,3 +1,4 @@
+import { packedBytes } from "./packed.js";
 import * as T from "three";
 import { unzlibSync } from "fflate";
 import voxel from "../data/cloud-volume.bin";
@@ -80,9 +81,7 @@ export function skyPass(renderer, uniforms) {
     uniforms.weather = { value: 0 };
     return () => {};
   }
-  const bytes = unzlibSync(
-    Uint8Array.from(atob(voxel), (c) => c.charCodeAt(0)),
-  );
+  const bytes = unzlibSync(packedBytes(voxel));
   const field = new T.Data3DTexture(bytes, 128, 128, 64);
   field.format = T.RedFormat;
   field.minFilter = field.magFilter = T.LinearFilter;

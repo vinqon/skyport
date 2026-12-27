@@ -1,3 +1,4 @@
+import { packedBytes } from "./packed.js";
 import fields from "../data/pacific-regions.json" with { type: "json" };
 import packed from "../data/pacific-distance.bin";
 import { unzlibSync } from "fflate";
@@ -9,13 +10,9 @@ import nightPacked from "../data/night-intensity.bin";
 import { rng } from "./mesh.js";
 // The encoded value is centred at 128 and proportional to the square root
 // of distance. Interpolate it before decoding for sub-cell coastline edges.
-const image = unzlibSync(Uint8Array.from(atob(packed), (c) => c.charCodeAt(0)));
-const south = unzlibSync(
-  Uint8Array.from(atob(southernPacked), (c) => c.charCodeAt(0)),
-);
-const diego = unzlibSync(
-  Uint8Array.from(atob(diegoPacked), (c) => c.charCodeAt(0)),
-);
+const image = unzlibSync(packedBytes(packed));
+const south = unzlibSync(packedBytes(southernPacked));
+const diego = unzlibSync(packedBytes(diegoPacked));
 const patches = [
   ...fields.map((a) => [...a, 0]),
   ...southernFields.map((a) => [...a, 1]),
@@ -59,9 +56,7 @@ export function pacificPixels() {
     bytes[4 * i + 2] = diego[i];
   }
   // Raw Black Marble cells cover 125–116° W and 41–32° N.
-  const light = unzlibSync(
-    Uint8Array.from(atob(nightPacked), (c) => c.charCodeAt(0)),
-  );
+  const light = unzlibSync(packedBytes(nightPacked));
   for (let y = 0; y < 2160; y++)
     for (let x = 0; x < 2160; x++)
       bytes[(y * 4096 + x) * 4 + 3] = light[y * 2160 + x];

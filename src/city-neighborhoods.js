@@ -1,3 +1,4 @@
+import { packedBytes } from "./packed.js";
 import { detailedZone, addBlocks } from "./city-blocks.js";
 import * as T from "three";
 import { unzlibSync } from "fflate";
@@ -159,9 +160,7 @@ export function neighborhoods(scene) {
     details = [],
     r = rng(88);
   for (const source of [packed, east, inland]) {
-    const bytes = unzlibSync(
-      Uint8Array.from(atob(source), (c) => c.charCodeAt(0)),
-    );
+    const bytes = unzlibSync(packedBytes(source));
     const input = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
     const legacy = source === packed;
     const stride = legacy ? 8 : 9;

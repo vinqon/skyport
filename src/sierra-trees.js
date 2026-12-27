@@ -1,3 +1,4 @@
+import { packedBytes } from "./packed.js";
 import southMask from "../data/yosemite-canopy.bin";
 import southGrids from "../data/yosemite-grids.json";
 import * as T from "three";
@@ -46,10 +47,7 @@ const airportExclusion = regional
 function foliageMask() {
   const src = new Uint8Array(1536 * 1280);
   for (const [i, url] of [packed, southMask].entries())
-    src.set(
-      unzlibSync(Uint8Array.from(atob(url), (c) => c.charCodeAt(0))),
-      i * 1536 * 640,
-    );
+    src.set(unzlibSync(packedBytes(url)), i * 1536 * 640);
   const mask = new Uint8Array(src.length * 2);
   for (let i = 0; i < src.length; i++) {
     mask[2 * i] = (src[i] & 15) * 17;

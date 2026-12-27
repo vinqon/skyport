@@ -1,6 +1,41 @@
 # Skyport · 加州飞行
 
-第一人称桌面飞行游戏。用支持 WebGL 2 的桌面浏览器打开 **[Skyport.html](./Skyport.html)** 即可，使用键盘与鼠标。网页内含地图、模型、着色程序和声音生成逻辑，无需联网或启动服务。建议全屏，右上角可手动开启声音。
+**[▶ 在浏览器里飞一圈](https://vinqon.github.io/skyport/)**　·　[操作说明](#选一种开局)　·　[离线运行](#离线运行)　·　[数据来源与署名](SOURCES.md)
+
+Skyport 是一款可在电脑浏览器里玩的第一人称飞行游戏。你可以走上舷梯，自己从旧金山机位滑向跑道，也可以直接从湾区上空接手飞机。选择五款客机中的一款，穿越金门海峡、内华达山脉或南加州海岸，在 23 座机场之间选择到达目的地。
+
+[![游戏实机画面，旧金山机坪的日落](previews/welcome.jpg)](https://vinqon.github.io/skyport/)
+
+| 想体验什么 | 怎么玩 |
+|---|---|
+| 立刻升空 | 进入游戏后点击「立即飞行」，或按 **Shift + Enter**。方向键接管，空中按 **空格** 辅助改平。 |
+| 自己起飞 | 按 **Enter** 直接上跑道。按住 **W** 加速，达到提示速度后按 **↓** 抬头。也可按 **T** 自动起飞。 |
+| 选机场与观景点 | 按 **M** 打开航图，按 **O** 看地标，按 **Z** 近看飞机。 |
+| 切换光照与天气 | 按 `]` 切换白天、日落、夜间。按 **K** 切换天气，阵雨时可以操作驾驶舱雨刷。 |
+| 回看着陆和撞击 | 落地停稳后按 **R** 回放。撞击后可以重播或倒回重飞。 |
+
+使用带键盘、鼠标的电脑和支持 WebGL 2 的浏览器，建议开启硬件加速。在线版首次进入要下载约 40 MB 的基础地图，另有游戏程序和起始区域图像。远处高清影像会在飞近时从同一网站加载。游戏无需登录。
+
+| 驾驶舱与仪表 | 洛杉矶夜航 |
+|---|---|
+| ![机长视角](previews/cockpit.jpg) | ![洛杉矶夜景](previews/night-la.jpg) |
+| **圣迭戈湾** | **着陆回放** |
+| ![圣迭戈湾](previews/sandiego.jpg) | ![跑道边回放](previews/dry-pan.jpg) |
+
+## 离线运行
+
+安装 Node.js 24 和 npm 后，在项目目录执行以下命令。首次安装依赖需要联网。
+
+```sh
+npm ci
+npm run build
+```
+
+双击生成的 `Skyport.html` 即可离线运行。文件内含飞机、地图、三维渲染程序和声音逻辑，不需要本地服务器。只有主动点击外部参考链接时才会打开其他网站。
+
+### 本地实机图集
+
+下载仓库后可以在浏览器里打开下列 HTML 图集。GitHub 网页上的文件链接展示源代码。
 
 [十六处地标与实拍参照](./previews/landmarks.html)　[五款客机 40 个近景](./previews/fleet.html)　[驾驶舱与阵雨](./previews/flightdeck.html)　[64 张飞行图集](./previews/regional.html)　[拖动查看本轮前后对比](./previews/compare.html)　[城市和地形数据](./CITY.md)
 
@@ -137,6 +172,16 @@ A/THR 可以单独关闭自动推力，保留航向与高度控制，此时可�
 - 持续爬升会降低发动机可用推力。飞机可能逐渐无法继续爬升，过度抬头会失速并低头。模拟覆盖客机通常能到达的对流层与低平流层。没有太空飞行或轨道力学。
 - 机身与翼尖通过采样点检测碰撞。接地检查下降率、机翼倾斜、俯仰、起落架及是否落在跑道内。机头或机翼撞地、起落架未锁定时触地、严重撞地、撞水或高速撞楼会进入撞击回放。平缓场外着陆可以继续滑跑，低速碰到建筑会刹停。撞击前重现记录的飞行状态，撞击后使用逐渐减速的滑移、沉降和粒子模拟。未计算机身断裂、形变或完整流体动力学。飞行和损伤参数按游戏体验调整，未经真机验证，禁止用于实际飞行或训练。
 
+## 静态网页版
+
+```sh
+npm run build:pages
+```
+
+构建结果在 `dist/`。把这个目录的内容放到静态网站根目录即可，支持部署到子路径。在线版需要用 HTTP 或 HTTPS 打开。入口页是 `index.html`，程序和资源使用相对路径。初始地图并发加载，各地区航空影像分开保存。无需部署数据库或游戏后端。
+
+当前网站由 GitHub Pages 从 `gh-pages` 分支的根目录发布。源代码在 `main`，两条分支独立。更新网站时请在干净的构建目录执行上方命令，再将生成的文件连同 `.nojekyll` 一起同步至网页分支。只更新 `main` 不会自动发布。
+
 ## 开发与验证
 
 使用 Node.js 24 或兼容版本。在从 Git 取得源码后运行以下命令。
@@ -147,7 +192,7 @@ npm test
 npm run build
 ```
 
-先运行上面的构建。浏览器飞行检查用 `node tests/smoke.js`，驾驶舱点击和拖动检查用 `node tests/panels.js`，需要 Playwright 对应的 Chromium 或通过 `HEADLESS_SHELL` 指定可执行文件。截图写入 cache/。区域航图、离线访问和二十三座机场的进近检查用 `node tests/atlas.js`。用 `node tests/routes.js` 驱动从滑行到落地的十三次完整浏览器飞行。用 `node tests/visits.js` 验证地标切换、返回驾驶和离线运行。用 `node tests/sky.js` 检查云层切换和观景点，用 `node tests/inspection.js` 检查五款客机的 40 个机坪近景以及空中返回驾驶。用 `node tests/tablet.js` 和 `node tests/rain.js` 验证资料板、雨刷和天气切换。用 `node tests/play.js` 验证快捷起飞、撞水、重播和倒回。用 `node tests/landing.js` 检查干湿跑道着陆回放、视角切换和改平。用 `node tests/light.js` 验证三种时段、机坪、空中夜景和圣迭戈进近。长航线测试版本只给模拟器发送操纵输入，在关键阶段绘制画面，中间跳过部分渲染。单元与场景测试覆盖五款飞机与二十三座机场，包括115 种跑道出发后的连续飞行组合、高空爬升、失速和接地事故。
+浏览器测试会把截图写入 `cache/`，首次测试前先创建这个本地目录。完成静态构建后，`node tests/pages.js` 会自动在回环地址的临时端口检查加载、起飞和跨区域影像，测试结束自动关闭。离线版浏览器飞行检查用 `node tests/smoke.js`，驾驶舱点击和拖动检查用 `node tests/panels.js`，需要 Playwright 对应的 Chromium 或通过 `HEADLESS_SHELL` 指定可执行文件。截图写入 cache/。区域航图、离线访问和二十三座机场的进近检查用 `node tests/atlas.js`。用 `node tests/routes.js` 驱动从滑行到落地的十三次完整浏览器飞行。用 `node tests/visits.js` 验证地标切换、返回驾驶和离线运行。用 `node tests/sky.js` 检查云层切换和观景点，用 `node tests/inspection.js` 检查五款客机的 40 个机坪近景以及空中返回驾驶。用 `node tests/tablet.js` 和 `node tests/rain.js` 验证资料板、雨刷和天气切换。用 `node tests/play.js` 验证快捷起飞、撞水、重播和倒回。用 `node tests/landing.js` 检查干湿跑道着陆回放、视角切换和改平。用 `node tests/light.js` 验证三种时段、机坪、空中夜景和圣迭戈进近。长航线测试版本只给模拟器发送操纵输入，在关键阶段绘制画面，中间跳过部分渲染。单元与场景测试覆盖五款飞机与二十三座机场，包括115 种跑道出发后的连续飞行组合、高空爬升、失速和接地事故。
 
 地图来源、生成方式与许可见 [SOURCES.md](SOURCES.md)。
 
@@ -156,3 +201,7 @@ npm run build
 [停机坪](./previews/apron.jpg) · [驾驶舱](./previews/cockpit.jpg) · [沿 C 滑行](./previews/taxi.jpg) · [对正 28R](./previews/lineup.jpg) · [离地](./previews/climb.jpg) · [机翼](./previews/wing.jpg) · [旧金山市区](./previews/bay.jpg) · [金门大桥](./previews/bridge.jpg) · [圣何塞](./previews/sj.jpg)
 
 [顶板](./previews/overhead.jpg) · [油门台](./previews/throttle.jpg) · [驾驶杆](./previews/stick.jpg) · [电气页](./previews/electric.jpg) · [仪表断电](./previews/dark.jpg)
+
+## 使用范围和第三方资料
+
+本项目用于娱乐。机型性能、飞行程序、地形、灯光和天气都经过简化，请勿用于真实飞行、导航或训练。地图包含 © [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright) 的数据及其他独立来源。各项许可、署名和模拟范围见 [SOURCES.md](SOURCES.md)。公开仓库未为原创代码另行指定开源许可证。

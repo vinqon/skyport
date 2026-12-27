@@ -1,3 +1,4 @@
+import { packedBytes } from "./packed.js";
 import { sanDiegoBay } from "./diego-bay.js";
 import diego from "../data/diego-towns.bin";
 import { districts } from "./angeles-streets.js";
@@ -68,7 +69,7 @@ function townMaterial() {
 }
 function blocks(scene, height, obstacle, raw) {
   const southern = raw === urban || raw === ventura || raw === diego;
-  const data = unzlibSync(Uint8Array.from(atob(raw), (x) => x.charCodeAt(0)));
+  const data = unzlibSync(packedBytes(raw));
   const reader = new DataView(data.buffer, data.byteOffset, data.length);
   const cube = new T.BoxGeometry(),
     material = southern ? urbanMaterial() : townMaterial(),

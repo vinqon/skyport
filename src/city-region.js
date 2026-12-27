@@ -1,3 +1,4 @@
+import { packedBytes } from "./packed.js";
 import { diegoPhotos, diegoCities } from "./diego-imagery.js";
 import diegoGrids from "../data/diego-grids.json";
 import diegoRelief from "../data/diego-relief.bin";
@@ -29,9 +30,7 @@ const oldSide = 2052,
 const side = oldSide + eastSide;
 const rows = 4096;
 function parseElevations(url) {
-  return new Int16Array(
-    unzlibSync(Uint8Array.from(atob(url), (ch) => ch.charCodeAt(0))).buffer,
-  );
+  return new Int16Array(unzlibSync(packedBytes(url)).buffer);
 }
 // Keep four vertex sampler units. The Sierra height tiles occupy rows
 // 2052..4095 in the same atlas as the Central Valley and coastal terrain.

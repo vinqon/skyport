@@ -1,3 +1,4 @@
+import { packedBytes } from "./packed.js";
 import { landByte, highByte, lakeByte, shoreShader } from "./hydrology.js";
 import * as T from "three";
 import { unzlibSync } from "fflate";
@@ -6,9 +7,7 @@ import zones from "../data/shadow-zones.json";
 let depth;
 export function shadowSheet() {
   if (!depth) {
-    const heights = unzlibSync(
-      Uint8Array.from(atob(depthBuffer), (c) => c.charCodeAt(0)),
-    );
+    const heights = unzlibSync(packedBytes(depthBuffer));
     const map = new Uint8Array(heights.length * 4);
     for (let i = 0; i < heights.length; i++) {
       map[4 * i] = heights[i];

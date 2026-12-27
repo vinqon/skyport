@@ -1,3 +1,4 @@
+import { packedBytes } from "./packed.js";
 import { pacificWater, coastalShader } from "./pacific.js";
 import bay from "../data/water-regions.json" with { type: "json" };
 import mountain from "../data/mountain-regions.json" with { type: "json" };
@@ -8,12 +9,10 @@ import packedSouth from "../data/southern-mask.bin";
 import packedTahoe from "../data/tahoe-mask.bin";
 import { unzlibSync } from "fflate";
 const [land, high, lake] = [packed, packedMountain, packedTahoe].map((a) =>
-  unzlibSync(Uint8Array.from(atob(a), (c) => c.charCodeAt(0))),
+  unzlibSync(packedBytes(a)),
 );
 // Southern regions occupy the unused portion of the lake flag channel.
-const south = unzlibSync(
-  Uint8Array.from(atob(packedSouth), (c) => c.charCodeAt(0)),
-);
+const south = unzlibSync(packedBytes(packedSouth));
 for (let i = 0; i < lake.length; i++) {
   const x = (i * 8) % 4096,
     y = i >> 9;

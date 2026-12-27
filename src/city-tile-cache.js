@@ -1,3 +1,4 @@
+import { packedBytes } from "./packed.js";
 import * as T from "three";
 import { unzlibSync } from "fflate";
 import groups from "../data/city-map-groups.json";
@@ -25,11 +26,13 @@ export const tiled = groups
   }));
 
 // Keep each cache tile in its original encoding. Assemble the visible region
-// once into a single texture, avoiding dozens of network requests at runtime.
+// once into a single texture. Pages fetches one file per area. The offline
+// build reads its packed data directly.
 export async function readTiles(item, packedSource = packed[item.name]) {
-  const bytes = unzlibSync(
-    Uint8Array.from(atob(packedSource), (c) => c.charCodeAt(0)),
-  );
+  const bytes =
+    typeof packedSource === "function"
+      ? await packedSource()
+      : unzlibSync(packedBytes(packedSource));
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
   const surface = document.createElement("canvas");
   surface.width = 256 * item.cols;

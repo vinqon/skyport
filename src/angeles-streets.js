@@ -1,3 +1,4 @@
+import { packedBytes } from "./packed.js";
 import * as T from "three";
 import { unzlibSync } from "fflate";
 import network from "../data/angeles-streets.bin";
@@ -209,9 +210,7 @@ function stadium(scene, height, obstacle) {
 }
 export function districts(scene, height, obstacle, clear) {
   const map = JSON.parse(
-    new TextDecoder().decode(
-      unzlibSync(Uint8Array.from(atob(network), (c) => c.charCodeAt(0))),
-    ),
+    new TextDecoder().decode(unzlibSync(packedBytes(network))),
   );
   for (const area of Object.values(map)) corridors(scene, area, height, clear);
   stadium(scene, height, obstacle);

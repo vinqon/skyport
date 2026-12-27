@@ -1,3 +1,4 @@
+import { packedBytes } from "./packed.js";
 import * as T from "three";
 import { unzlibSync } from "fflate";
 import trees from "../data/city-trees.bin";
@@ -7,9 +8,7 @@ import { rng } from "./mesh.js";
 // Small standalone trees are rendered as camera-facing canopies. Larger groves
 // at the Presidio still use meshes to keep their volume at steep viewing angles.
 export function foliage(scene) {
-  const bytes = unzlibSync(
-    Uint8Array.from(atob(trees), (c) => c.charCodeAt(0)),
-  );
+  const bytes = unzlibSync(packedBytes(trees));
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
   const centers = [],
     sizes = [],

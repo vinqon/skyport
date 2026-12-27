@@ -7,3 +7,5 @@ cache/
 .venv/
 Skyport.html
 __pycache__/
+
+/dist/
