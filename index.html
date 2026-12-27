@@ -1,0 +1,1255 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Skyport · 加州飞行</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        user-select: none;
+      }
+      body {
+        margin: 0;
+        background: #101c27;
+        color: #fff;
+        font:
+          14px -apple-system,
+          BlinkMacSystemFont,
+          "PingFang SC",
+          sans-serif;
+        overflow: hidden;
+      }
+      canvas,
+      #hud,
+      #layer {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      #hud,
+      #layer {
+        pointer-events: none;
+      }
+      #layer {
+        background: linear-gradient(
+          180deg,
+          #0c1a2c42,
+          transparent 18%,
+          transparent 73%,
+          #09131b5e
+        );
+      }
+      header,
+      footer,
+      .row,
+      button,
+      .chip {
+        display: flex;
+        align-items: center;
+      }
+      header,
+      footer {
+        position: absolute;
+        left: 2.5%;
+        right: 2.5%;
+        justify-content: space-between;
+      }
+      header {
+        top: 24px;
+      }
+      footer {
+        bottom: 24px;
+        gap: 8px;
+      }
+      .row {
+        gap: 9px;
+      }
+      button,
+      .chip,
+      .glass {
+        border: 1px solid #ffffff30;
+        background: #0d1d2ddc;
+        box-shadow: 0 5px 20px #00102316;
+        border-radius: 10px;
+        color: white;
+        backdrop-filter: blur(14px);
+      }
+      button,
+      .chip {
+        height: 40px;
+        justify-content: center;
+        gap: 9px;
+        padding: 0 14px;
+        font: 500 13px inherit;
+        font-family: inherit;
+        letter-spacing: 0.25px;
+        white-space: nowrap;
+      }
+      button,
+      a {
+        pointer-events: auto;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #324858;
+        border-color: #ffca6a;
+      }
+      button:active {
+        transform: translateY(1px);
+      }
+      button svg {
+        height: 18px;
+        width: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .icon {
+        padding: 0;
+        width: 41px;
+      }
+      .gold,
+      button.gold {
+        background: #ffc15a;
+        color: #17212c;
+        font-weight: 700;
+        border: 0;
+      }
+      .gold:hover {
+        background: #ffda85;
+      }
+      #brand {
+        font-size: 19px;
+        letter-spacing: 3.5px;
+        font-weight: 850;
+        text-shadow: 0 1px 8px #12273480;
+        gap: 11px;
+      }
+      #brand svg {
+        width: 37px;
+        filter: drop-shadow(0 2px 3px #1122);
+      }
+      #place {
+        font-size: 13px;
+        font-weight: 500;
+        letter-spacing: 0.6px;
+        border-left: 1px solid #ffffff82;
+        padding: 2px 0 2px 15px;
+        margin-left: 3px;
+      }
+      .mono,
+      kbd,
+      small,
+      .eyebrow {
+        font-family: Menlo, monospace;
+      }
+      kbd {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: #fff;
+        font-weight: 600;
+        border: 1px solid #ffffff56;
+        background: #ffffff12;
+        border-radius: 5px;
+        height: 23px;
+        min-width: 23px;
+        padding: 0 5px;
+        font-size: 12px;
+        margin-right: 3px;
+      }
+      #tips {
+        position: absolute;
+        bottom: 26px;
+        left: 50%;
+        transform: translateX(-50%);
+        white-space: nowrap;
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        padding: 13px 17px;
+        font-size: 13px;
+      }
+      #tips span {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+      }
+      #tips b {
+        margin-left: 4px;
+        font-weight: 500;
+      }
+      #near {
+        position: absolute;
+        bottom: 106px;
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 15px 19px;
+        height: auto;
+        font-size: 15px;
+      }
+      #near kbd {
+        color: #17212c;
+        border-color: #4a3919aa;
+      }
+      #fleet {
+        position: absolute;
+        right: 2.5%;
+        bottom: 26px;
+        text-align: right;
+        font-size: 12px;
+        text-shadow: 0 1px 5px #0b131b;
+      }
+      #fleet b {
+        display: block;
+        font-size: 17px;
+        margin-bottom: 5px;
+        letter-spacing: 1px;
+      }
+      #flight {
+        position: absolute;
+        left: 50%;
+        top: 84px;
+        transform: translateX(-50%);
+        white-space: nowrap;
+      }
+      #toast {
+        position: absolute;
+        left: 50%;
+        top: 21%;
+        transform: translateX(-50%);
+        font-size: 14px;
+        max-width: 85vw;
+        padding: 12px 20px;
+        text-align: center;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      #screen {
+        position: fixed;
+        inset: 0;
+        background: #04101b7a;
+        backdrop-filter: blur(7px);
+        display: grid;
+        place-items: center;
+        pointer-events: auto;
+        padding: 3vh;
+      }
+      article {
+        width: min(840px, 94vw);
+        max-height: 93vh;
+        overflow: auto;
+        padding: 30px 35px;
+        background: linear-gradient(140deg, #172c3bfa, #0a1724fa);
+        border-radius: 19px;
+        border: 1px solid #ffffff25;
+        box-shadow: 0 28px 90px #0005;
+      }
+      h1 {
+        font-size: 26px;
+        letter-spacing: 0.6px;
+        margin: 8px 0 17px;
+      }
+      h3 {
+        font-size: 15px;
+        color: #ffca70;
+        margin: 0 0 11px;
+      }
+      p {
+        color: #bed0da;
+        line-height: 1.8;
+        margin: 10px 0 17px;
+      }
+      .eyebrow {
+        font-size: 11px;
+        letter-spacing: 2px;
+        color: #ffc568;
+        font-weight: 700;
+      }
+      #close {
+        float: right;
+      }
+      section {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 22px;
+      }
+      .card {
+        padding: 18px;
+        background: #ffffff08;
+        border: 1px solid #ffffff14;
+        border-radius: 11px;
+      }
+      .control {
+        display: flex;
+        height: 34px;
+        justify-content: space-between;
+        align-items: center;
+        color: #d4dfe5;
+        font-size: 13px;
+        border-bottom: 1px solid #ffffff0e;
+      }
+      #chart {
+        position: static;
+        background: #142c3e;
+        border-radius: 10px;
+        height: auto;
+        width: 100%;
+      }
+      #list {
+        display: flex;
+        gap: 9px;
+        flex-wrap: wrap;
+        margin: 14px 0;
+      }
+      small {
+        font-size: 11px;
+        color: #a5b7c4;
+      }
+      a {
+        color: #cde1e7;
+      }
+      #splash {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        text-align: center;
+        color: #eeefef;
+        letter-spacing: 3px;
+        background: #102032;
+        z-index: 9;
+      }
+      #splash strong {
+        font: 800 34px Arial;
+        letter-spacing: 9px;
+        color: #ffcb66;
+        margin: 14px;
+      }
+      @media (max-width: 1730px) {
+        header .row:last-child {
+          gap: 6px;
+        }
+        header button:not(.icon) {
+          padding: 0 10px;
+          gap: 6px;
+        }
+        #clouds svg {
+          display: none;
+        }
+      }
+      @media (max-width: 1400px) {
+        header button:not(.icon) {
+          padding: 0 8px;
+          gap: 4px;
+        }
+        #view svg,
+        #help svg {
+          display: none;
+        }
+      }
+      @media (max-width: 1220px) {
+        #brand #place,
+        #map svg {
+          display: none;
+        }
+      }
+      @media (max-width: 1050px) {
+        #place,
+        #fleet,
+        .opt {
+          display: none;
+        }
+        #tips {
+          gap: 9px;
+          font-size: 12px;
+          padding: 9px;
+        }
+        #brand {
+          font-size: 15px;
+        }
+        header {
+          top: 13px;
+        }
+        #flight {
+          top: 63px;
+          font-size: 12px;
+        }
+      }
+      @media (max-width: 760px) {
+        #tips,
+        #brand span {
+          display: none;
+        }
+        section {
+          grid-template-columns: 1fr;
+        }
+        article {
+          padding: 20px;
+        }
+        .row {
+          gap: 4px;
+        }
+        button {
+          padding: 0 9px;
+        }
+        #flight {
+          white-space: normal;
+          width: 96%;
+          text-align: center;
+        }
+      }
+      @media (max-width: 1180px) {
+        #viewName {
+          display: none;
+        }
+      }
+      @media (max-width: 960px) {
+        #view {
+          width: 36px;
+          padding: 0;
+        }
+      }
+
+      #stations {
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        bottom: 12px;
+        display: flex;
+        align-items: center;
+        gap: 3px;
+        padding: 4px;
+        background: #0c1926ed;
+        border-radius: 11px;
+        border: 1px solid #d7e6ff35;
+      }
+      #stations button {
+        height: 29px;
+        padding: 0 11px;
+        color: #cfdeeb;
+        background: none;
+        border: 0;
+        font-size: 12px;
+        box-shadow: none;
+        backdrop-filter: none;
+      }
+      #stations button:hover {
+        background: #263e51;
+      }
+      #stations button[aria-pressed="true"] {
+        background: #384e61;
+        color: #ffc961;
+      }
+      #tip {
+        position: fixed;
+        z-index: 7;
+        pointer-events: none;
+        padding: 8px 12px;
+        border-radius: 7px;
+        background: #091521f5;
+        color: #ffda96;
+        font-size: 13px;
+        line-height: 20px;
+        box-shadow: 0 4px 20px #03081035;
+        border: 1px solid #f5c8875c;
+      }
+      #game {
+        touch-action: none;
+      }
+      body.focused #flight,
+      body.focused #brand,
+      body.focused #layer header {
+        display: none;
+      }
+      body.focused #toast {
+        top: 3%;
+        background: #0b1b2ef5;
+      }
+      .atlas article {
+        width: min(1100px, 96vw);
+        padding: 22px 26px;
+      }
+      .atlas h1 {
+        font-size: 22px;
+        margin: 5px 0 12px;
+      }
+      .atlas h1 span {
+        color: #93b0c2;
+        font-size: 14px;
+        font-weight: 400;
+        margin-left: 16px;
+      }
+      .geoGrid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 284px;
+        gap: 16px;
+      }
+      .mapStage {
+        position: relative;
+        align-self: center;
+        overflow: hidden;
+        border-radius: 12px;
+      }
+      #chart {
+        cursor: crosshair;
+        display: block;
+        touch-action: none;
+      }
+      .zoomTools,
+      #coords {
+        position: absolute;
+        display: flex;
+        gap: 4px;
+        right: 11px;
+      }
+      .zoomTools {
+        top: 10px;
+      }
+      .zoomTools button,
+      .locations button {
+        height: 30px;
+        font-size: 12px;
+        padding: 0 10px;
+      }
+      #coords {
+        bottom: 10px;
+        background: #081722ce;
+        padding: 6px 10px;
+        color: #cce6f6;
+        font:
+          11px Menlo,
+          monospace;
+        border-radius: 5px;
+        pointer-events: none;
+      }
+      .fields {
+        display: grid;
+        gap: 3px;
+        grid-template-rows: auto repeat(var(--fields), minmax(0, 1fr));
+      }
+      .fields > div {
+        font-size: 12px;
+        color: #acccde;
+        margin: 0 4px 4px;
+      }
+      .fields small {
+        float: right;
+      }
+      button.field {
+        display: grid;
+        grid-template-columns: 45px 1fr 98px;
+        height: auto;
+        text-align: left;
+        background: #122735;
+        border-radius: 6px;
+        border: 1px solid #335061;
+        color: #d6e7f2;
+        font-size: 13px;
+        padding: 6px 10px;
+      }
+      .field em,
+      .field b {
+        font:
+          600 13px Menlo,
+          monospace;
+      }
+      .field em {
+        text-align: right;
+        font-size: 11px;
+        font-weight: 400;
+      }
+      button.field[aria-pressed="true"] {
+        border-color: #efbc68;
+        color: #ffc96e;
+        background: #493825;
+      }
+      button.field:hover {
+        background: #32536a;
+      }
+      .infoBar {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        margin: 13px 0 5px;
+        border-top: 1px solid #4560776b;
+        padding-top: 12px;
+      }
+      .infoBar div {
+        margin-right: auto;
+      }
+      .infoBar span {
+        display: block;
+        color: #a2c5d7;
+        font-size: 12px;
+        margin-top: 5px;
+      }
+      .infoBar button {
+        height: 36px;
+      }
+      #mapHint {
+        font-size: 12px;
+        margin: 8px 0;
+      }
+      .locations {
+        display: flex;
+        gap: 5px;
+        flex-wrap: wrap;
+        margin: 8px 0 13px;
+      }
+      #drop {
+        color: #8bffc8;
+      }
+      #drop:disabled {
+        opacity: 0.5;
+        cursor: auto;
+      }
+      @media (max-width: 920px) {
+        .atlas article {
+          padding: 15px;
+        }
+        .geoGrid {
+          grid-template-columns: 1fr;
+        }
+        .fields {
+          grid-template-columns: 1fr 1fr;
+          grid-template-rows: auto;
+        }
+        .fields > div {
+          display: none;
+        }
+        .infoBar {
+          flex-wrap: wrap;
+        }
+      }
+      @media (max-width: 620px) {
+        .fields {
+          grid-template-columns: 1fr;
+        }
+        #coords {
+          display: none;
+        }
+      }
+      @media (min-width: 1030px) {
+        body.combiner:not(.focused) #toast {
+          left: 2.5%;
+          top: 11%;
+          transform: none;
+          max-width: 24vw;
+          line-height: 1.65;
+          font-size: 13px;
+        }
+      }
+      .atlas button.field {
+        padding: 2px 10px;
+        align-items: center;
+      }
+      .atlas .locations button {
+        padding: 0 9px;
+      }
+      .atlas .infoBar button {
+        padding: 0 12px;
+      }
+      #visits {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      .siteTop,
+      #exitVisit {
+        position: absolute;
+        top: 20px;
+      }
+      .siteTop {
+        left: 2%;
+        display: flex;
+        align-items: center;
+        padding: 13px 17px;
+        gap: 16px;
+      }
+      .siteTop b {
+        font-size: 18px;
+      }
+      .siteTop a {
+        color: #ffcb68;
+        font-size: 13px;
+      }
+      .siteTop small {
+        letter-spacing: 1px;
+        color: #ffcb68;
+      }
+      #exitVisit {
+        right: 2%;
+      }
+      .siteBottom {
+        position: absolute;
+        bottom: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 7px;
+      }
+      .siteBottom span {
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        top: -28px;
+        color: #fff;
+        white-space: nowrap;
+        text-shadow: 0 1px 5px black;
+        font-size: 13px;
+      }
+      .siteBottom {
+        width: min(98%, 1020px);
+        justify-content: center;
+        align-items: flex-end;
+      }
+      #siteChoices {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 6px;
+      }
+      #airframes {
+        position: absolute;
+        left: 2%;
+        top: 86px;
+        display: grid;
+        gap: 5px;
+      }
+      #airframes button {
+        font:
+          600 12px Menlo,
+          monospace;
+        text-align: left;
+        height: 32px;
+      }
+      #airframes [aria-pressed="true"],
+      #siteChoices [aria-pressed="true"] {
+        background: #ffcd7c;
+        color: #121a23;
+        font-weight: bold;
+      }
+      @media (max-width: 1040px) {
+        #inspect,
+        #clouds svg,
+        .siteTop span,
+        #visit {
+          display: none;
+        }
+      }
+      @media (max-width: 760px) {
+        .siteTop small,
+        #resetVisit {
+          display: none;
+        }
+        .siteBottom button {
+          font-size: 11px;
+          padding: 0 5px;
+        }
+      }
+
+      #watchLanding {
+        position: absolute;
+        right: 2.5%;
+        bottom: 76px;
+      }
+      #landingFilm {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      #filmHeader {
+        position: absolute;
+        left: 2.5%;
+        right: 2.5%;
+        top: 22px;
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        align-items: center;
+      }
+      #filmHeader div {
+        padding: 12px 16px;
+      }
+      #filmHeading {
+        font:
+          700 13px Menlo,
+          monospace;
+        color: #ffd18a;
+        white-space: pre;
+      }
+      #filmRoll {
+        margin-left: 16px;
+        font-size: 13px;
+      }
+      #filmBar {
+        position: absolute;
+        bottom: 24px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: min(930px, 95%);
+        padding: 13px 17px;
+        border-radius: 14px;
+      }
+      #filmBar .row {
+        flex-wrap: wrap;
+        gap: 7px;
+      }
+      #filmBar button {
+        height: 32px;
+        font-size: 13px;
+        padding: 0 11px;
+      }
+      #filmBar button[aria-pressed="true"] {
+        background: #ffd18a;
+        color: #112030;
+      }
+      #filmData {
+        margin-left: auto;
+        font:
+          13px Menlo,
+          monospace;
+      }
+      #filmTrack {
+        height: 20px;
+        display: flex;
+        align-items: center;
+        position: relative;
+        margin: 0 6px 9px;
+      }
+      #scrub {
+        accent-color: #ffbd60;
+        pointer-events: auto;
+        margin: 0;
+        width: 100%;
+        cursor: ew-resize;
+      }
+      #marker {
+        height: 18px;
+        position: absolute;
+        border-left: 2px solid #9cf4ef;
+        pointer-events: none;
+      }
+      @media (max-width: 790px) {
+        #filmRoll {
+          display: block;
+          margin: 6px 0 0;
+          font-size: 11px;
+        }
+        #filmBar button {
+          font-size: 11px;
+          padding: 0 6px;
+        }
+        #filmData {
+          margin-left: 0;
+        }
+      }
+
+      #quickStart {
+        position: absolute;
+        bottom: 81px;
+        right: 2.5%;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 7px;
+      }
+      #quickStart button {
+        height: 42px;
+        justify-content: space-between;
+        min-width: 150px;
+        gap: 15px;
+        font-size: 14px;
+      }
+      #quickStart .gold small {
+        color: #402814;
+        opacity: 1;
+      }
+      #quickStart .gold small {
+        color: #392407;
+        opacity: 1;
+      }
+      #quickStart small {
+        opacity: 0.77;
+        font-size: 11px;
+      }
+      body.focused #quickStart {
+        display: none;
+      }
+      #impactBar {
+        position: absolute;
+        bottom: 30px;
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 10px 13px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        max-width: 95vw;
+        pointer-events: auto;
+      }
+      #impactBar strong {
+        color: #ffc986;
+        font-size: 15px;
+        white-space: nowrap;
+        padding: 0 14px;
+      }
+      #impactBar button {
+        padding: 0 12px;
+      }
+      @media (max-width: 780px) {
+        #impactBar {
+          flex-wrap: wrap;
+          width: 94vw;
+        }
+        #quickStart button {
+          min-width: 121px;
+          height: 36px;
+        }
+        #quickStart small {
+          display: none;
+        }
+      }
+      #quickStart.deckStart {
+        top: 133px;
+        bottom: auto;
+        right: auto;
+        left: 50%;
+        transform: translateX(-50%);
+        flex-direction: row;
+      }
+      #quickStart.deckStart button {
+        height: 34px;
+        min-width: 120px;
+        font-size: 13px;
+      }
+      #layer:has(#quickStart.deckStart:not([hidden])) #toast {
+        top: max(177px, 23%);
+      }
+      @media (max-height: 640px) {
+        #quickStart.deckStart {
+          top: 113px;
+        }
+        #quickStart.deckStart button {
+          height: 28px;
+        }
+      }
+      #assistLevel {
+        position: absolute;
+        top: 133px;
+        left: 50%;
+        transform: translateX(-50%);
+      }
+      @media (min-width: 921px) {
+        .atlas .fields {
+          gap: 2px;
+          grid-template-rows: auto repeat(var(--fields), 20px);
+        }
+        .atlas button.field {
+          padding: 0 8px;
+          font-size: 12px;
+          grid-template-columns: 45px 1fr 88px;
+        }
+        .atlas .fields b {
+          font-size: 12px;
+        }
+        .atlas article {
+          padding: 16px 24px;
+        }
+        .atlas .locations {
+          gap: 4px;
+          margin: 5px 0;
+        }
+        .atlas .locations button {
+          height: 27px;
+          padding: 0 7px;
+        }
+        .atlas .infoBar {
+          padding-top: 8px;
+          margin-top: 8px;
+        }
+        .atlas h1 {
+          margin: 4px 0 8px;
+        }
+      }
+      @media (max-width: 1520px) {
+        header button:not(.icon) {
+          padding: 0 8px;
+        }
+        #view svg,
+        #clouds svg,
+        #map svg,
+        #help svg {
+          display: none;
+        }
+      }
+      @media (max-width: 1300px) {
+        #place {
+          display: none;
+        }
+        header .row:last-child {
+          gap: 4px;
+        }
+      }
+      @media (max-width: 1180px) {
+        #view svg {
+          display: block;
+        }
+      }
+    </style>
+  <link rel="modulepreload" href="./flight-LKKY6VHL.js"><meta property="og:title" content="Skyport · 加州飞行">
+<meta property="og:description" content="驾驶五款客机，探索加州和内华达州的 23 座机场。可直接起飞，也可步行登机。">
+<meta property="og:image" content="https://vinqon.github.io/skyport/welcome.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Crect width='44' height='44' rx='9' fill='%23102032'/%3E%3Cpath d='M4 21 39 6 29 38 18 25 33 12 14 23Z' fill='%23ffbf5a'/%3E%3C/svg%3E">
+<meta name="description" content="在加州上空飞行。从旧金山机坪登上五款客机，体验起飞、巡航、降落和回放。推荐使用电脑和键盘鼠标。">
+<style>
+#splash{place-content:stretch;text-align:left;letter-spacing:normal;background:linear-gradient(90deg,rgba(5,15,27,.91),rgba(4,15,27,.29) 74%),linear-gradient(transparent 47%,rgba(6,17,28,.91)),url('./welcome.jpg') center/cover}
+#splash .intro{align-self:center;margin:6vw;width:min(460px,86vw)}
+#splash h1{font:900 clamp(40px,7vw,86px)/1 Arial,sans-serif;letter-spacing:.075em;margin:22px 0 18px}
+#splash .intro>p{color:#e0e7ef;line-height:1.7;font-size:15px}
+#splash .region{color:#ffcd86;font:700 12px Menlo,monospace;letter-spacing:3px}
+#splash progress{appearance:none;width:100%;height:6px;margin:26px 0 12px;border:none;border-radius:4px;overflow:hidden;background:#ffffff36;accent-color:#ffca75}
+#splash progress::-webkit-progress-bar{background:#ffffff36}
+#splash progress::-webkit-progress-value{background:#ffca75}
+#splash #startProgress{font-size:14px;line-height:1.7;color:#ffda9f}
+#splash .links{align-self:end;padding:2.5vw 6vw;color:#b2bfcd;font-size:12px;line-height:2}
+#splash .links a{color:white}
+#splash button{margin-top:18px}
+@media(max-height:500px){#splash .intro{margin:3vh 6vw}#splash progress{margin-top:10px}#splash h1{margin:10px 0}}
+</style>
+</head>
+  <body>
+    <div id="splash">
+ <div class="intro">
+  <div class="region">CALIFORNIA　/　加州飞行</div>
+  <h1>SKYPORT</h1>
+  <p>从旧金山起飞，探索加州与内华达州的 23 座机场。<br>按 Enter 直接上跑道，按 Shift + Enter 从空中开始。</p>
+  <progress id="loadBar" value="0" max="100" aria-label="加载进度"></progress>
+  <div id="startProgress" role="status">正在准备地图和机队…</div>
+  <button id="retryLoad" hidden class="gold">重新加载</button>
+ </div>
+ <div class="links">推荐电脑浏览器和键盘鼠标　·　<a href="https://github.com/vinqon/skyport#readme" target="_blank" rel="noopener">玩法和源码</a><br>
+ © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · USGS · USDA · NASA · Microsoft · <a href="https://github.com/vinqon/skyport/blob/main/SOURCES.md" target="_blank" rel="noopener">数据来源</a> · <a href="./licenses.txt" target="_blank" rel="noopener">许可</a></div>
+</div>
+
+    <canvas id="game"></canvas><canvas id="hud"></canvas>
+    <div id="layer">
+      <header>
+        <div class="row" id="brand">
+          <svg viewBox="0 0 42 36">
+            <path d="M1 17 41 1 17 34l-2-12 18-15L11 20z" fill="#ffbe50" />
+            <path d="m19 23 18-18-10 26z" fill="#fff" /></svg
+          ><span>SKYPORT</span>
+          <div id="place">KSFO　旧金山国际机场</div>
+        </div>
+        <div class="row">
+          <button id="view" hidden title="按 C 循环视角，数字键 1 至 8 直达">
+            <svg viewBox="0 0 24 24">
+              <path d="M2 7h5l2-3h6l2 3h5v13H2z" />
+              <circle cx="12" cy="13" r="4" /></svg
+            ><span id="viewName">驾驶舱</span></button
+          ><button id="timeMode" title="按 ] 切换白天、日落与夜间">白天</button
+          ><button id="clouds" title="按 K 切换云量">
+            <svg viewBox="0 0 24 24">
+              <path
+                d="M6 18a4 4 0 0 1-1-7.9 6 6 0 0 1 11.6-1.6A4.8 4.8 0 1 1 18 18z"
+              /></svg
+            ><span>散云</span></button
+          ><button id="inspect" title="按 Z 查看机身细节">机身</button
+          ><button id="visit" title="按 O 近看地标">地标</button
+          ><button id="map">
+            <svg viewBox="0 0 24 24">
+              <path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15" /></svg
+            >航图
+          </button>
+          <button id="help">
+            <svg viewBox="0 0 24 24">
+              <rect x="2" y="5" width="20" height="14" rx="3" />
+              <path d="M6 10h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M8 14h8" /></svg
+            >操作
+          </button>
+          <button
+            class="icon"
+            id="sound"
+            title="开关声音"
+            aria-label="开关声音"
+          >
+            <svg viewBox="0 0 24 24">
+              <path d="M3 9h4l5-4v14l-5-4H3z" />
+              <path id="waves" d="m17 10 5 5m0-5-5 5" />
+            </svg>
+          </button>
+          <button class="icon" id="pause" title="暂停 Esc" aria-label="暂停">
+            <svg viewBox="0 0 24 24">
+              <path d="M8 5v14M16 5v14" stroke-width="4" />
+            </svg>
+          </button>
+        </div>
+      </header>
+      <div id="tip" hidden></div>
+      <nav id="stations" hidden>
+        <button data-preset="0">1　前视</button
+        ><button data-preset="1">9　仪表</button>
+        <button data-preset="2">0　顶板</button
+        ><button data-preset="3">−　油门台</button
+        ><button data-preset="4">=　驾驶杆</button
+        ><button data-preset="5">[　资料</button>
+      </nav>
+      <div id="flight" class="chip" hidden></div>
+      <div id="toast" class="glass" hidden></div>
+      <button class="gold" id="near" hidden></button>
+      <div class="glass" id="tips">
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><b>移动</b></span
+        ><span><kbd>Shift</kbd><b>快跑</b></span
+        ><span>拖动鼠标环视</span><span><kbd>1–5</kbd><b>前往机位</b></span>
+      </div>
+      <button class="gold" id="assistLevel" hidden>辅助改平　空格</button>
+      <div id="quickStart">
+        <button
+          id="jumpRunway"
+          class="gold"
+          title="保留所选机型和目的地，直接到 28R 跑道"
+        >
+          <span>直接上跑道</span><small>Enter</small>
+        </button>
+        <button id="jumpAir" title="从机坪或机位直接进入空中">
+          <span>立即飞行</span><small>空中开局</small>
+        </button>
+      </div>
+      <button id="watchLanding" hidden class="gold">R　着陆回放</button>
+      <div id="fleet"><b>北停机坪</b>5 架客机可登机</div>
+    </div>
+    <div class="glass" id="impactBar" hidden>
+      <strong id="collisionState">撞击回放</strong
+      ><button id="filmFrozen">暂停</button
+      ><button id="revisitImpact">重播</button
+      ><button id="recoverTime" class="gold">倒回重飞</button
+      ><button id="finishImpact">跳过　Esc</button>
+    </div>
+    <section id="landingFilm" hidden>
+      <div id="filmHeader">
+        <div class="glass">
+          <b id="filmHeading"></b><span id="filmRoll"></span>
+        </div>
+        <button id="filmClose">退出回放　Esc</button>
+      </div>
+      <div class="glass" id="filmBar">
+        <div id="filmTrack">
+          <input
+            type="range"
+            id="scrub"
+            aria-label="着陆回放时间"
+            min="0"
+            max="10"
+            step="0.01"
+          /><i id="marker"></i>
+        </div>
+        <div class="row">
+          <button class="gold" id="filmPlay">暂停</button
+          ><button id="filmRate">1×</button
+          ><button id="filmTouch">接地瞬间</button>
+          <button data-camera="0">跑道边</button
+          ><button data-camera="1">跟随</button
+          ><button data-camera="2">主轮</button
+          ><button data-camera="3">俯视</button>
+          <span id="filmData"></span>
+        </div>
+      </div>
+    </section>
+    <div id="visits" hidden>
+      <div class="siteTop glass">
+        <small id="siteIndex"></small><b id="siteLabel"></b
+        ><span id="siteNote"></span
+        ><a id="siteRef" rel="noopener noreferrer" target="_blank"
+          >Google 地图相册 ↗</a
+        >
+      </div>
+      <div id="airframes" hidden>
+        <button data-airframe="0">1　A320neo</button
+        ><button data-airframe="1">2　737-800</button
+        ><button data-airframe="2">3　787-9</button
+        ><button data-airframe="3">4　A350-900</button
+        ><button data-airframe="4">5　A380-800</button>
+      </div>
+      <button id="exitVisit">返回游戏　Esc</button>
+      <div class="siteBottom">
+        <span>拖动环视　·　滚轮缩放　·　U 隐藏界面</span>
+        <button id="siteMode"></button>
+        <div id="siteChoices"></div>
+        <button id="resetVisit">复位</button>
+      </div>
+    </div>
+    <div id="screen" hidden>
+      <article>
+        <button id="close" class="icon" aria-label="关闭">✕</button>
+        <div id="content"></div>
+      </article>
+    </div>
+    <script type="module">const files = [["assets/city-west-heights-17f3d0952e6f8eea.bin",3528933],["assets/sierra-relief-2d7c6b765e02a24f.bin",3451411],["assets/yosemite-relief-9bdb1e54ea3545ce.bin",3345112],["assets/coast-relief-99b9596cc0563147.bin",3322082],["assets/city-blocks-b21d4d9f8cc54edd.bin",3112813],["assets/angeles-relief-3b06deeffd7a6734.bin",2764978],["assets/region-shadows-eb83dd9d07461b2b.bin",2376218],["assets/terrain7-70562de7f4fb808b.bin",1889936],["assets/terrain10-1ac993421ef033c7.bin",1752147],["assets/city-20ee920aae2edeba.bin",1304490],["assets/diego-towns-764f80cbd70a9c1d.bin",1231702],["assets/socal-distance-1fb2a1f0923023f5.bin",1206809],["assets/diego-relief-f8c8e5c6c5628729.bin",1175934],["assets/angeles-urban-4c8578621896f082.bin",1041933],["assets/southcoast-distance-16e5e0dad06a37da.bin",998553],["assets/city-relief-50b831cbf89716f1.bin",957543],["assets/pacific-distance-02f5e61583644641.bin",924362],["assets/cloud-volume-26383fd15d70fc79.bin",908549],["assets/sierra-towns-58a741ef7dacba9d.bin",761270],["assets/city-east-7068b89be2c07777.bin",624618],["assets/yosemite-towns-26a7c48d8a1ed3bd.bin",545259],["assets/city-inland-ac02d5c1f8add5ac.bin",448669],["assets/sierra-canopy-7411c2352f9ad936.bin",435269],["assets/night-intensity-cd44b15a2f2d9e7a.bin",407512],["assets/yosemite-canopy-6ceb3f41c58c294b.bin",365017],["assets/coast-towns-58f47551375091a1.bin",355885],["assets/angeles-streets-6ce3284aa1ae269c.bin",284942],["assets/angeles-county-b58fa17a89dc7824.bin",220524],["assets/city-boroughs-ebd04c27c98f5a0c.bin",181024],["assets/water-mask-5235feb03f4a429a.bin",131336],["assets/mountain-mask-2b2737dfdf8b9341.bin",121063],["assets/city-trees-1c4968452953b0d7.bin",80814],["assets/southern-mask-3f1e2e72c5f873b4.bin",80413],["assets/city-block-tones-51bba7d2e46a2c41.bin",62455],["assets/tahoe-mask-3c59f9fd795cf0ba.bin",7993]];
+const entry = "./flight-LKKY6VHL.js";
+const status = document.getElementById("startProgress");
+const bar = document.getElementById("loadBar");
+const retry = document.getElementById("retryLoad");
+retry.onclick = () => location.reload();
+const total = files.reduce((sum, [, size]) => sum + size, 0);
+let received = 0;
+const core = new Map();
+globalThis.skyportData = core;
+// Static resources are content-addressed. Retry a transient connection failure,
+// but never hand an incomplete packet or an HTML error document to the engine.
+globalThis.skyportLoad = async function (url, size) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const res = await fetch(url, {
+        cache: attempt ? "reload" : "default",
+        signal: AbortSignal.timeout?.(90000),
+      });
+      if (!res.ok) throw Error(url + " HTTP " + res.status);
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      if (bytes.length !== size) throw Error("Unexpected size for " + url);
+      return bytes;
+    } catch (e) {
+      if (attempt === 2) throw e;
+      await new Promise((resolve) => setTimeout(resolve, (attempt + 1) * 650));
+    }
+  }
+};
+async function load() {
+  while (files.length) {
+    const [url, size] = files.shift();
+    core.set(url, await globalThis.skyportLoad(url, size));
+    received += size;
+    bar.value = (94 * received) / total;
+    status.textContent =
+      "加载基础地图　" +
+      (received / 1e6).toFixed(1) +
+      " / " +
+      (total / 1e6).toFixed(1) +
+      " MB";
+  }
+}
+try {
+  await Promise.all(Array.from({ length: 5 }, load));
+  status.textContent = "正在创建三维场景…";
+  bar.value = 97;
+  await new Promise((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(resolve)),
+  );
+  await import(entry);
+  core.clear();
+  delete globalThis.skyportData;
+} catch (e) {
+  console.error(e);
+  status.textContent = "资源加载失败，请检查网络后重试。";
+  retry.hidden = false;
+}
+</script>
+  </body>
+</html>
