@@ -1,3 +1,4 @@
+import { valleyShader } from "./yosemite.js";
 import { mountainMapShader } from "./sierra-imagery.js";
 import * as T from "three";
 import { cityShadow, shadowSheet } from "./city-light.js";
@@ -69,6 +70,7 @@ vec3 photo(vec3 previous, sampler2D layer, vec2 uv){
  return mix(previous,pixel,coverage*valid);
 }
 ${mountainMapShader}
+${valleyShader}
 vec3 terrain(vec2 p, vec3 normal){
  float n=cloud(p*.0025);
  vec3 c=mix(vec3(.17,.28,.16),vec3(.67,.58,.33),smoothstep(.21,.84,n));
@@ -76,6 +78,7 @@ vec3 terrain(vec2 p, vec3 normal){
  c*=.58+.64*light;
  c=photo(c,westPhoto,(p+vec2(95000.,148000.))/286000.);
  c=mountainImage(c,p);
+ c=inlandPhoto(c,p);
  c=photo(c,valley,(p-vec2(22000.,16000.))/35500.);
  vec2 mapPos=p;
  if(detailZoom>0.){
@@ -83,9 +86,10 @@ vec3 terrain(vec2 p, vec3 normal){
    mapPos=vec2((p.x/88250.+57.625)/360.,.5-log(tan(.7853981634+phi*.5))*.1591549431)*detailZoom;
  }
  c=photo(c,cityDetail,(mapPos-detailBox.xy)/detailBox.zw);
+ if(southMode>2.5)c=photo(c,financial,(mercator(p)*65536.-stadiumFrame.xy)/stadiumFrame.zw);
  c=photo(c,airport,(p+vec2(9000.,6500.))/14500.);
- c=photo(c,financial,(p+vec2(6200.,22300.))/6500.);
- c=photo(c,gate,(p+vec2(11800.,25300.))/7200.);
+ if(southMode<1.5)c=photo(c,financial,(p+vec2(6200.,22300.))/6500.);
+ if(southMode<.5)c=photo(c,gate,(p+vec2(11800.,25300.))/7200.);
  vec2 insetPos=p;
  if(insetZoom>0.){
    float phi=radians(37.62-p.y/111000.);
@@ -104,13 +108,29 @@ vec3 terrain(vec2 p, vec3 normal){
  c=mix(vec3(dot(c,vec3(.24,.56,.2))),c,1.20);
  c=c*(.76+.37*light);
  c+=.08*(noise2(p*.22)-.5);
- if(p.x>116000.&&p.y< -97000.){
+ if((p.x>116000.&&p.y< -97000.)||(p.x>186000.&&p.y<80000.)){
   float alpine=smoothstep(1000.,1920.,el);
   float spurs=cloud(p*.014);
   float rock=clamp((1.-normal.y)*2.9+spurs*.45-.24,0.,1.);
   float grain=noise2(p*.17)-.5;
   vec3 granite=vec3(.48,.465,.424)+grain*.215+.25*(spurs-.5);
   c=mix(c,granite*(.62+.63*light),alpine*rock*.47);
+  if(p.x>229000.&&p.y> -29000.&&p.y< -2300.){
+    vec2 striation=vec2((p.x*.51+p.y*.87),v.y*.22);
+    float cracks=cloud(striation*.026)+.53*noise2(striation*.188);
+    float gash=smoothstep(.83,.99,cracks);
+    vec3 weathered=vec3(.58,.548,.513)*(.61+.65*light)+.19*(cracks-.71)+.15*grain-vec3(.18)*gash;
+    float cliff=1.-smoothstep(.51,.84,normal.y);
+    vec2 streak=vec2((p.x*.25+p.y*.68)+21.*spurs,v.y*.092);
+    float bands=cloud(streak*.046)+.31*noise2(streak*.51);
+    weathered+=vec3(.04,.056,.075)+.185*(bands-.65);
+    weathered*=1.-.33*smoothstep(.714,.98,bands);
+    c=mix(c,weathered,.72*cliff);
+    float cover=smoothstep(.51,.85,normal.y)*(1.-smoothstep(2020.,2710.,v.y));
+    c=mix(c,vec3(.21,.27,.16)*(.42+light*.64+spurs*.5+grain*.64),cover*.58);
+    c=mix(c,vec3(.457,.603,.762),.23*smoothstep(1600.,8700.,length(v-cameraPosition)));
+
+  }
   float grove=smoothstep(.015,.082,c.g-c.r);
   c*=1.+grove*.54*grain+.26*(noise2(p*.04)-.5);
   float snow=smoothstep(2750.,3150.,el-230.*normal.z+510.*(spurs-.5));
@@ -183,6 +203,10 @@ vec3 water(vec2 p,vec3 ray,float dist){
    sea*=1.-shadow;
    shore=0.;
  }
+ if(el>550.&&p.x>186000.&&p.y> -60000.){
+   sea=vec3(.057,.154,.143)+.031*wave;
+   fresnel*=.16;shore=0.;
+ }
  vec3 skyLight=mix(horizon(reflection),vec3(.17,.44,.67),smoothstep(0.,.54,reflection.y));
  sea=mix(sea,skyLight,.12+fresnel*.58);
  sea+=vec3(1.,.88,.65)*glint*.98;
@@ -213,7 +237,6 @@ void main(){
    c=mix(water(p,d,dist),terrain(p,normal),smoothstep(.435,.57,border));
    c+=vec3(.075,.09,.085)*smoothstep(.41,.485,border)*(1.-smoothstep(.49,.54,border));
  }
- c*=flyingShadow(v);
- float haze=1.-exp(-dist/(31500.+cameraPosition.y*3.2));
- gl_FragColor=vec4(mix(c,horizon(d),haze),1.);
+ c*=flyingShadow(v)*sunTransmission(v);
+ gl_FragColor=vec4(cloudsOver(distanceLight(c,d,dist,v.y),d,dist),1.);
 }`;

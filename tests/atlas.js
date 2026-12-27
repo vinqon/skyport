@@ -86,7 +86,7 @@ try {
   await stats("deck");
   await key("m");
   await snap("map");
-  assert.equal(await p.locator("button.field").count(), 14);
+  assert.equal(await p.locator("button.field").count(), 16);
   await p.locator("[data-action=dest3]").click();
   await snap("plan");
   await btn("全区");
@@ -123,6 +123,10 @@ try {
     ["ridge", "唐纳山口"],
     ["tahoe", "翡翠湾"],
     ["reno", "里诺市区"],
+    ["yosemite", "优胜美地谷"],
+    ["halfdome", "半圆顶"],
+    ["fresno", "弗雷斯诺市区"],
+    ["high", "万米巡航"],
     ["city", "市区上空"],
     ["terminal", "机场上空"],
   ]) {
@@ -134,18 +138,25 @@ try {
     if (["city", "sac", "oak", "terminal"].includes(a)) await stats(a);
     await key("u");
   }
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 16; i++) {
     await key("m");
     const apt = p.locator("[data-action=dest" + i + "]");
     await apt.click();
     const code = await apt.locator("b").textContent();
+    if (i >= 14) {
+      await btn("机场上空");
+      await key("u");
+      await snap("airfield-" + code);
+      await key("u");
+      await key("m");
+    }
     await btn("练习降落");
     await key("p");
     assert.match(
       await p.locator("#flight").textContent(),
       new RegExp("自动进近.*" + code),
     );
-    if (i === 3 || i === 4) await snap("practice-" + code);
+    if (i === 3 || i === 4 || i >= 14) await snap("practice-" + code);
   }
   assert.deepEqual(errors, []);
   console.log("Passed all regional checks");

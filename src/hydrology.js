@@ -2,11 +2,22 @@ import bay from "../data/water-regions.json" with { type: "json" };
 import mountain from "../data/mountain-regions.json" with { type: "json" };
 import packed from "../data/water-mask.bin";
 import packedMountain from "../data/mountain-mask.bin";
+import southern from "../data/southern-regions.json" with { type: "json" };
+import packedSouth from "../data/southern-mask.bin";
 import packedTahoe from "../data/tahoe-mask.bin";
 import { unzlibSync } from "fflate";
 const [land, high, lake] = [packed, packedMountain, packedTahoe].map((a) =>
   unzlibSync(Uint8Array.from(atob(a), (c) => c.charCodeAt(0))),
 );
+// Southern regions occupy the unused portion of the lake flag channel.
+const south = unzlibSync(
+  Uint8Array.from(atob(packedSouth), (c) => c.charCodeAt(0)),
+);
+for (let i = 0; i < lake.length; i++) {
+  const x = (i * 8) % 4096,
+    y = i >> 9;
+  if (x < 3072 || y >= 2048) lake[i] = south[i];
+}
 function bit(src, i) {
   return ((src[i >>> 3] >>> (7 - (i & 7))) & 1) * 255;
 }
@@ -14,6 +25,10 @@ export const landByte = (i) => bit(land, i);
 export const highByte = (i) => bit(high, i);
 export const lakeByte = (i) => bit(lake, i);
 const zones = [
+  ...southern
+    .slice()
+    .reverse()
+    .map((a) => [...a, "a"]),
   ...bay
     .slice()
     .reverse()
@@ -33,7 +48,12 @@ function index(p, x, z) {
 export function mappedWater(x, z) {
   for (const zone of zones) {
     const i = index(zone, x, z);
-    if (i >= 0) return zone[7] === "g" ? !landByte(i) : !highByte(i);
+    if (i >= 0)
+      return zone[7] === "g"
+        ? !landByte(i)
+        : zone[7] === "a"
+          ? !lakeByte(i)
+          : !highByte(i);
   }
 }
 const tahoe = mountain[1];

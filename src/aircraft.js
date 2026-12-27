@@ -1,3 +1,6 @@
+import { sensors } from "./aircraft-coating.js";
+import { gearServices } from "./aircraft-undercarriage.js";
+import { fanRotor, serviceNacelle } from "./aircraft-engine.js";
 import { rollingMaterial, noseGuard } from "./aircraft-undercarriage.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { stencils } from "./aircraft-skin.js";
@@ -203,7 +206,23 @@ function bodyShape(a) {
       z,
     ];
   }
-  return { stations, xyz, r, L, H, d, tall };
+  const doors = details[a.i][3];
+  const doorStations = [
+    -a.door,
+    ...(a.i < 2 ? doors.slice(-1) : doors).map((p) => (p - 0.5) * L),
+  ];
+  while (doorStations.length < 5) doorStations.push(999);
+  return {
+    stations,
+    xyz,
+    r,
+    L,
+    H,
+    d,
+    tall,
+    doorStations,
+    composite: a.i === 2 || a.i === 3,
+  };
 }
 const liveries = new Map();
 function paint(a, { r, L, d, tall }) {
@@ -414,8 +433,9 @@ function paint(a, { r, L, d, tall }) {
             0.28 * dw,
             "#b51514",
           );
-          for (const j of [-1, 1])
-            panel(X + j * dw * 0.62, Y, dw * 0.12, 0.043 * dh, 1, "#a1adb9");
+          if (emergency)
+            for (const j of [-1, 1])
+              panel(X + j * dw * 0.62, Y, dw * 0.12, 0.043 * dh, 1, "#a1adb9");
         }
       }
       const titleStart = doorList[0] + 1.05 / L;
@@ -573,11 +593,7 @@ function fuselage(g, a, simple) {
     sphere(g, white, 0, H + r * tall - 0.09, L * 0.108, 0.48, 0.24, 1.03);
     sphere(g, 0xbe2e21, 0, H + r * tall + 0.026, L * -0.057, 0.08, 0.06, 0.11);
     sphere(g, 0xca352c, 0, H - r * tall - 0.025, L * -0.094, 0.074, 0.06, 0.11);
-    for (const k of [-1, 1])
-      for (const s of [1.3, 1.5]) {
-        const p = xyz(-L / 2 + s * shape.d, k * 1.84);
-        rod(g, steel, p, [p[0] + k * 0.091, p[1], p[2] - 0.158], 0.024);
-      }
+    sensors(g, shape, grid);
   }
   return shape;
 }
@@ -894,9 +910,13 @@ function nacelle(g, animation, a, k, simple, t, wingPoint) {
   const z = a.len * (-0.116 + (t - 0.36) * 0.283);
   const body = group(g, x, y, z);
   body.scale.setScalar(R);
-  const n = simple ? 12 : 64;
+  const n = simple ? 12 : 80;
   function shape(X, Y, Z, theta, i) {
-    if (a.i === 1 && Y < -0.66) Y = -0.66 + (Y + 0.66) * 0.51;
+    if (a.i === 1 && Y < -0.573) {
+      const blend = Math.min(1, Math.max(0, (-Z - 0.649) * 2.4));
+      const flat = Math.min(1, Math.max(0, (Math.hypot(X, Y) - 0.808) * 5.14));
+      Y = -0.573 + (Y + 0.573) * (1 - (0.252 + 0.153 * blend) * flat);
+    }
     if (a.i === 2 && Z > 1.1) Z += 0.148 * (0.5 + 0.5 * Math.cos(16 * theta));
     return [X, Y, Z];
   }
@@ -910,9 +930,9 @@ function nacelle(g, animation, a, k, simple, t, wingPoint) {
   const baseH = (top[1] - y) / R;
   const capH = (intercept[1] - y) / R;
   const sections = [
-    [-0.68, 0.98, 0.81, 0.018],
-    [-0.31, 1.034, 0.82, 0.084],
-    [edgeZ * 0.7, Math.min(1.095, capH - 0.04), 0.843, 0.123],
+    [-0.68, 0.98, 0.932, 0.018],
+    [-0.31, 1.034, 0.912, 0.084],
+    [edgeZ * 0.7, Math.min(1.095, capH - 0.04), 0.86, 0.123],
     [edgeZ, capH - 0.005, 0.795, 0.134],
     [edgeZ + 0.38, baseH + 0.025, 0.77, 0.125],
     [(top[2] - z) / R, baseH + 0.038, 0.77, 0.116],
@@ -962,10 +982,15 @@ function nacelle(g, animation, a, k, simple, t, wingPoint) {
     body,
     0xcad1d8,
     [
-      [-1.18, 0.956],
-      [-1.242, 0.913],
-      [-1.25, 0.876],
+      [-1.18, 0.957],
+      [-1.203, 0.949],
+      [-1.227, 0.933],
+      [-1.242, 0.914],
+      [-1.249, 0.899],
+      [-1.251, 0.877],
+      [-1.246, 0.856],
       [-1.235, 0.843],
+      [-1.211, 0.828],
       [-1.181, 0.817],
     ],
     n,
@@ -976,9 +1001,11 @@ function nacelle(g, animation, a, k, simple, t, wingPoint) {
     0x2d363e,
     [
       [-1.182, 0.817],
+      [-1.118, 0.803],
       [-1.045, 0.799],
       [-0.77, 0.816],
       [-0.621, 0.829],
+      [-0.41, 0.831],
     ],
     n,
     shape,
@@ -987,8 +1014,8 @@ function nacelle(g, animation, a, k, simple, t, wingPoint) {
     body,
     rubber,
     [
-      [-0.609, 0.86],
-      [-0.61, 0.001],
+      [simple ? -0.609 : -0.405, 0.86],
+      [simple ? -0.61 : -0.414, 0.001],
     ],
     n,
     shape,
@@ -1060,63 +1087,8 @@ function nacelle(g, animation, a, k, simple, t, wingPoint) {
   fan.scale.setScalar(R);
   fan.name = k < 0 ? "engineLeft" : "engineRight";
   animation.fans.push(fan);
-  const blades = [24, 26, 18, 22, 24][a.i];
-  for (let i = 0; i < blades; i++) {
-    const fin = group(fan);
-    fin.rotation.z = (i * PI * 2) / blades;
-    function at(v, t) {
-      const d = 0.152 + 0.675 * v,
-        bend = 0.35 * v * v - 0.33 * v + t * ((2 * PI) / blades) * 1.075;
-      return shape(
-        d * Math.sin(bend),
-        d * Math.cos(bend),
-        -0.73 + 0.103 * t + 0.05 * v,
-      );
-    }
-    mesh(
-      fin,
-      grid(6, 2, (i, j) => at(i / 6, j / 2)),
-      0x34404b,
-    );
-    mesh(
-      fin,
-      grid(6, 1, (i, j) => at(i / 6, j * 0.067)),
-      0x90989c,
-    );
-  }
-  revolve(
-    fan,
-    0x151b20,
-    [
-      [-1.012, 0.008],
-      [-0.97, 0.094],
-      [-0.85, 0.168],
-      [-0.685, 0.211],
-    ],
-    24,
-  );
-  function swirl(f, d) {
-    const r = 0.03 + 0.135 * f,
-      t = PI * 2.4 * f;
-    return [
-      Math.sin(t) * (r + d),
-      Math.cos(t) * (r + d),
-      curve(
-        [
-          [0, -1.025],
-          [0.094, -0.984],
-          [0.168, -0.864],
-        ],
-        r + d,
-      )[0],
-    ];
-  }
-  mesh(
-    fan,
-    grid(24, 1, (i, j) => swirl(i / 24, j * 0.013)),
-    white,
-  );
-  bake(fan);
+  fanRotor(fan, a, grid, revolve);
+  serviceNacelle(body, a, k, shape, revolve);
 }
 function wheel(parent, x, y, z, R, w, simple) {
   const base = group(parent, x, y, z);
@@ -1313,6 +1285,7 @@ function landingGear(g, a, simple, shape, lights) {
       }
     }
     if (!simple) {
+      gearServices(leg, y, main, radius);
       const h = y * 0.72;
       for (const side of [-1, 1]) {
         const x = side * 0.151;
@@ -1423,7 +1396,8 @@ function landingGear(g, a, simple, shape, lights) {
         }
       }
     }
-    bake(joint, !simple);
+    if (simple) bake(joint, false);
+    else finishBatch(joint, shape, "gear");
   }
   return { gear, legs, bogies };
 }
@@ -1818,6 +1792,9 @@ export function aircraft(parent, a, simple = false) {
           fan.name === "engineLeft" ? systems?.spoolLeft : systems?.spoolRight;
         const enabled = systems?.[fan.name] !== false;
         const scale = progress ?? (enabled ? 1 : 0);
+        fan.userData.blur.value = f
+          ? Math.min(0.85, scale * (0.14 + 0.87 * (f.power || 0)))
+          : 0;
         fan.rotation.z = f
           ? (fan.rotation.z + delta * scale) % (PI * 2)
           : angle;

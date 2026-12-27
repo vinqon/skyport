@@ -194,3 +194,67 @@ export function noseGuard(g, a, y, r, id) {
   }
   rod(g, 0xc08d35, [-0.086, 0.504, -0.24], [0.086, 0.504, -0.24], 0.028);
 }
+
+// Oleo housing, brake service lines and attachment points. The wheel
+// assemblies are separate children, so these parts never spin with the tyre.
+export function gearServices(g, y, main, radius) {
+  const lower = radius + 0.17;
+  const upper = Math.max(lower + 0.31, y * (main ? 0.677 : 0.655));
+  const grey = 0x66717c,
+    steel = 0xcfdae3;
+  for (let j of [-1, 1]) {
+    const x = 0.184 * j;
+    const bend = new T.CatmullRomCurve3([
+      new T.Vector3(0.143 * j, upper + 0.41, 0.09),
+      new T.Vector3(x, upper + 0.18, 0.178),
+      new T.Vector3(0.249 * j, upper - 0.112, 0.179),
+      new T.Vector3(0.26 * j, lower + 0.024, 0.094),
+      new T.Vector3(0.199 * j, lower, 0.021),
+    ]);
+    mesh(g, new T.TubeGeometry(bend, 16, 0.017, 6, false), 0x172127);
+    for (let t of [0.088, 0.477, 0.819]) {
+      const p = bend.getPoint(t);
+      cyl(g, grey, p.x, p.y, p.z, 0.021, 0.021, 0.036, 9);
+    }
+    rod(g, grey, [x, upper, -0.076], [x, lower + 0.163, -0.185], 0.027);
+    rod(g, steel, [x, lower + 0.163, -0.185], [x, lower - 0.12, -0.054], 0.022);
+    for (const [py, pz] of [
+      [upper, -0.076],
+      [lower + 0.163, -0.185],
+      [lower - 0.12, -0.054],
+    ]) {
+      rod(
+        g,
+        0xaab6c2,
+        [x - j * 0.029, py, pz],
+        [x + j * 0.039, py, pz],
+        0.036,
+        12,
+      );
+      rod(
+        g,
+        0x303d47,
+        [x + j * 0.039, py, pz],
+        [x + j * 0.047, py, pz],
+        0.019,
+        6,
+      );
+    }
+  }
+  for (let t of [0, 0.17, 0.78, 1]) {
+    const h = lower + t * (upper - lower);
+    cyl(g, t === 0 ? 0x4a545d : grey, 0, h, 0, 0.192, 0.19, 0.024, 20);
+    cyl(g, steel, 0, h + 0.024, 0, 0.195, 0.195, 0.013, 20);
+  }
+
+  for (let t of [0.281, 0.464, 0.76]) {
+    const p = (u) => [
+      main ? -Math.sign(g.parent.position.x) * 1.12 * u : 0,
+      radius + 0.23 + (y - radius - 0.23) * u,
+      main ? 0 : -1.36 * u,
+    ];
+    rod(g, steel, p(t), p(t + 0.068), 0.091);
+    rod(g, grey, p(t), p(t + 0.013), 0.098);
+    rod(g, 0x525c66, p(t + 0.053), p(t + 0.067), 0.093);
+  }
+}

@@ -331,6 +331,34 @@
         color: #ffcb66;
         margin: 14px;
       }
+      @media (max-width: 1730px) {
+        header .row:last-child {
+          gap: 6px;
+        }
+        header button:not(.icon) {
+          padding: 0 10px;
+          gap: 6px;
+        }
+        #clouds svg {
+          display: none;
+        }
+      }
+      @media (max-width: 1400px) {
+        header button:not(.icon) {
+          padding: 0 8px;
+          gap: 4px;
+        }
+        #view svg,
+        #help svg {
+          display: none;
+        }
+      }
+      @media (max-width: 1220px) {
+        #brand #place,
+        #map svg {
+          display: none;
+        }
+      }
       @media (max-width: 1050px) {
         #place,
         #fleet,
@@ -503,7 +531,7 @@
       .fields {
         display: grid;
         gap: 3px;
-        grid-template-rows: auto repeat(14, 1fr);
+        grid-template-rows: auto repeat(var(--fields), minmax(0, 1fr));
       }
       .fields > div {
         font-size: 12px;
@@ -618,7 +646,8 @@
         }
       }
       .atlas button.field {
-        padding: 4px 10px;
+        padding: 2px 10px;
+        align-items: center;
       }
       .atlas .locations button {
         padding: 0 9px;
@@ -675,16 +704,40 @@
         text-shadow: 0 1px 5px black;
         font-size: 13px;
       }
+      .siteBottom {
+        width: min(98%, 1020px);
+        justify-content: center;
+        align-items: flex-end;
+      }
       #siteChoices {
         display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
         gap: 6px;
       }
+      #airframes {
+        position: absolute;
+        left: 2%;
+        top: 86px;
+        display: grid;
+        gap: 5px;
+      }
+      #airframes button {
+        font:
+          600 12px Menlo,
+          monospace;
+        text-align: left;
+        height: 32px;
+      }
+      #airframes [aria-pressed="true"],
       #siteChoices [aria-pressed="true"] {
         background: #ffcd7c;
         color: #121a23;
         font-weight: bold;
       }
       @media (max-width: 1040px) {
+        #inspect,
+        #clouds svg,
         .siteTop span,
         #visit {
           display: none;
@@ -720,6 +773,13 @@
               <path d="M2 7h5l2-3h6l2 3h5v13H2z" />
               <circle cx="12" cy="13" r="4" /></svg
             ><span id="viewName">驾驶舱</span></button
+          ><button id="clouds" title="按 K 切换云量">
+            <svg viewBox="0 0 24 24">
+              <path
+                d="M6 18a4 4 0 0 1-1-7.9 6 6 0 0 1 11.6-1.6A4.8 4.8 0 1 1 18 18z"
+              /></svg
+            ><span>散云</span></button
+          ><button id="inspect" title="按 Z 查看机身细节">机身</button
           ><button id="visit" title="按 O 近看地标">地标</button
           ><button id="map">
             <svg viewBox="0 0 24 24">
@@ -776,9 +836,17 @@
           >Google 地图相册 ↗</a
         >
       </div>
+      <div id="airframes" hidden>
+        <button data-airframe="0">1　A320neo</button
+        ><button data-airframe="1">2　737-800</button
+        ><button data-airframe="2">3　787-9</button
+        ><button data-airframe="3">4　A350-900</button
+        ><button data-airframe="4">5　A380-800</button>
+      </div>
       <button id="exitVisit">返回游戏　Esc</button>
       <div class="siteBottom">
         <span>拖动环视　·　滚轮缩放　·　U 隐藏界面</span>
+        <button id="siteMode"></button>
         <div id="siteChoices"></div>
         <button id="resetVisit">复位</button>
       </div>

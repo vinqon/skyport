@@ -2,6 +2,36 @@
 // Route points are in km relative to the SFO origin. Terminal segments are
 // generated in runway axes to keep each simulated glide path lined up.
 const paths = {
+  KMER: {
+    via: [
+      [-9, -20],
+      [-4, -28],
+      [18, -23],
+      [76, -8],
+      [115, -5],
+      [138, 0],
+    ],
+    h: 2580,
+    side: 0,
+  },
+  // Valley overflight before returning to the plains for an unobstructed final.
+  KFAT: {
+    via: [
+      [-9, -20],
+      [-4, -28],
+      [21, -26],
+      [107, -10],
+      [170, -8],
+      [230, -12],
+      [245, -14],
+      [255, -4],
+      [248, 13],
+      [211, 44],
+      [202, 66],
+    ],
+    h: 4310,
+    side: 0,
+  },
   KMHR: {
     via: [
       [-9, -20],
@@ -151,6 +181,8 @@ const paths = {
   },
 };
 export const fieldNames = {
+  KMER: "卡斯尔",
+  KFAT: "弗雷斯诺",
   KMHR: "马瑟",
   KTVL: "南太浩湖",
   KTRK: "特拉基",

@@ -30,7 +30,10 @@ def get(name):
 counties = "001 005 007 009 011 013 017 021 033 041 047 053 055 061 067 069 075 077 081 085 087 095 097 099 101 113 115".split()
 westCounties = (
     ["06" + id for id in counties]
-    + ["06" + id for id in "003 035 057 063 091 109 051 043".split()]
+    + [
+        "06" + id
+        for id in "003 035 057 063 091 109 051 043 019 027 031 039 107".split()
+    ]
     + ["32" + id for id in "001 005 019 029 031 510 027".split()]
 )
 if __name__ == "__main__":
@@ -56,6 +59,16 @@ mountain_regions = [
     [196800, -185100, 26, 3072, 0, 1024, 2048],
     [216000, -221500, 25, 3072, 2048, 1024, 1024],
     [180600, -201000, 22, 3072, 3072, 1024, 1024],
+]
+
+
+# The lake height flag only uses the upper right corner of the fourth
+# channel. Store southern Central Valley land coverage in the spare area.
+southern_regions = [
+    [99500, -60300, 65, 0, 0, 3072, 3200],
+    [233000, -18450, 7, 0, 3200, 3072, 896],
+    [219000, 84000, 21, 3072, 2048, 1024, 1024],
+    [148000, 18000, 24, 3072, 3072, 1024, 1024],
 ]
 
 
@@ -98,6 +111,7 @@ def raster():
                     lake.extend(parts)
     render(land, water, regions, "water", [])
     render(land, water, mountain_regions, "mountain", lake)
+    render(land, water, southern_regions, "southern", [])
 
 
 def render(land, water, zones, stem, lake):

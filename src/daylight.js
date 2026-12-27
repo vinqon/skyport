@@ -5,7 +5,7 @@ export function reflections(scene) {
   const w = 512,
     h = 256,
     values = new Uint16Array(w * h * 4),
-    sun = new T.Vector3(0.67, 0.57, 0.42).normalize();
+    sun = new T.Vector3(285, 280, 210).normalize();
   for (let j = 0; j < h; j++) {
     const v = (j + 0.5) / h,
       alt = (v - 0.5) * Math.PI,
@@ -48,36 +48,48 @@ export function reflections(scene) {
   scene.environment = texture;
   scene.environmentIntensity = 0.38;
 }
+// Artist-calibrated daylight. The two optical depths represent aerosols and
+// molecular scattering. Work in displayed sky colours to match the orthoimagery.
+export const aerial = `
+vec3 horizon(vec3 dir){
+ float mu=max(0.,dot(dir,sun));
+ float alt=max(cameraPosition.y,0.);
+ vec3 low=mix(vec3(.731,.802,.863),vec3(.97,.899,.778),pow(mu,5.));
+ vec3 high=mix(vec3(.636,.763,.876),vec3(.96,.857,.714),pow(mu,6.));
+ return mix(low,high,smoothstep(900.,9600.,alt));
+}
+vec3 distanceLight(vec3 c,vec3 d,float r,float ground){
+ float mid=max(0.,(cameraPosition.y+max(0.,ground))*.5);
+ float haze=.000026*exp(-mid/1740.);
+ float air=.000015*exp(-mid/8650.);
+ vec3 T=exp(-r*(vec3(haze)+vec3(.65,1.,1.64)*air));
+ vec3 sky=horizon(d);
+ vec3 tint=mix(vec3(.482,.641,.812),sky,smoothstep(14000.,70500.,r));
+ return mix(tint,c,T);
+}
+`;
 export const atmosphere = `
  varying vec3 dir;
  void main(){
  vec3 d=normalize(dir);
- float a=max(0.,dot(d,sun));
- float h=max(0.,d.y+.00031*sqrt(max(0.,cameraPosition.y)));
- vec3 c=mix(horizon(d),mix(vec3(.29,.57,.806),vec3(.060,.232,.443),min(1.,h)),1.-exp(-h*5.25));
- c*=exp(-max(0.,cameraPosition.y)*.000061*h);
- c+=vec3(1.,.85,.59)*(.38*pow(a,19.)+1.4*pow(a,650.)+smoothstep(.99991,.99998,a));
- if(d.y>.012){
-   float high=max(0.,10500.-cameraPosition.y);
-   vec2 p=(cameraPosition.xz+d.xz*high/(d.y+.018))*vec2(.00041,.00016)+time*.002;
-   float f=cloud(p+vec2(1.,.32)*cloud(p*1.3));
-   c=mix(c,vec3(.995,.976,.954),smoothstep(.49,.78,f)*.55*smoothstep(.02,.13,d.y)*smoothstep(0.,2600.,high));
-   // A cloud bank with darker bases, illuminated fringes and height parallax.
-   float layer=2550.-cameraPosition.y;
-   if(layer>0.){
-     vec2 coord=cameraPosition.xz*.00068+d.xz*layer*.00068/(d.y+.009)+vec2(time*.004,0.);
-     float shape=cloud(coord*.62);
-     float n=cloud(2.14*coord+vec2(shape*2.7));
-     float edge=cloud(6.3*coord+.31*n);
-     float body=.62*shape+.28*n+.1*edge;
-     float cover=smoothstep(.535,.635,body);
-     float density=smoothstep(.56,.73,body);
-     float lit=cloud(coord*.62+sun.xz*.36);
-     vec3 col=mix(vec3(1.,.993,.972),vec3(.639,.727,.814),smoothstep(.03,.31,lit-body+.19)*density+.07);
-     col+=vec3(.105,.08,.055)*pow(a,5.)*(1.-density);
-     float haze=smoothstep(.015,.17,d.y);
-     c=mix(c,col,cover*haze*smoothstep(0.,1400.,layer)*.85);
-   }
+ float mu=clamp(dot(d,sun),0.,1.);
+ float altitude=max(0.,cameraPosition.y);
+ float dip=sqrt(2.*altitude/6371000.);
+ float h=max(0.,d.y+dip);
+ float angle=smoothstep(0.,.065,h);
+ float density=exp(-altitude/8650.);
+ float dust=exp(-altitude/1940.);
+ vec3 zenith=vec3(.109,.341,.596)*pow(density,.467);
+ vec3 base=vec3(.457,.661,.84)*pow(density,.302);
+ vec3 c=mix(zenith,base,exp(-h*2.78));
+ float optical=exp(-h*(8.1+4.1*(1.-dust)));
+ c=mix(c,horizon(d),optical);
+ c+=vec3(.93,.91,.836)*(.337*pow(mu,8.)+.088*mu*mu)*sqrt(density)*angle;
+ c+=vec3(1.,.91,.696)*(.225*pow(mu,78.)+.43*pow(mu,1495.)+smoothstep(.999977,.999992,mu));
+ if(d.y>.01&&altitude<10900.){
+    vec2 p=(cameraPosition.xz+d.xz*(11100.-altitude)/(d.y+.009))*vec2(.00029,.000081)+time*.002;
+    float f=cloud(p+vec2(.6,.24)*cloud(p*1.3));
+    c=mix(c,vec3(.995,.976,.954),smoothstep(.508,.794,f)*.37*smoothstep(.025,.17,d.y)*smoothstep(0.,1750.,11100.-altitude));
  }
- gl_FragColor=vec4(c,1.);
+ gl_FragColor=vec4(cloudsOver(c,d,500000.),1.);
  }`;

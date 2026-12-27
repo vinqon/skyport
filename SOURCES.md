@@ -55,3 +55,11 @@
 ## 山区和精细街区
 
 马瑟、南太浩湖、特拉基和里诺机场继续用 OurAirports 的[跑道字段](https://ourairports.com/help/data-dictionary.html)、开放街图的机场平面及美国国家地图影像。场区按近似标高整平。路线为游戏设计，不能用于导航。太浩湖和周边跨州水域来自上述美国人口普查局水域数据，湖面按固定高度处理。详见[山地影像与地形](SIERRA.md)、[五个街区的房屋轮廓与估算高度](BLOCKS.md)和[本地游戏截图](previews/landmarks.html)。
+
+## 优胜美地、中央谷地南段和机队
+
+- 优胜美地和弗雷斯诺的地形、影像、溪流和街道来源见 [YOSEMITE.md](YOSEMITE.md)。原始高程与影像的来源不同。两者均有误差，单个岩体轮廓、散落树木和水面不能视作现场测量结果。
+- 从 [Google 地图隧道观景台相册](https://www.google.com/maps/search/Tunnel+View+Yosemite)观察了峡谷两侧岩壁、林线、半圆顶与新娘面纱瀑布的相对位置和色调，又对照[美国国家公园管理局的山谷介绍](https://www.nps.gov/yose/planyourvisit/yv.htm)。游戏的相机略高于现场，方便从林冠上方观察景观。另两处新增地点提供[优胜美地瀑布](https://www.google.com/maps/search/Yosemite+Falls+California)和[弗雷斯诺球场](https://www.google.com/maps/search/Chukchansi+Park+Fresno)的地图入口，定位来自开放街图。游戏未内嵌 Google 的影像或几何数据。
+- 弗雷斯诺与卡斯尔机场使用 OurAirports 跑道端点、开放街图平面和美国国家地图第 15 级影像。另核对了[弗雷斯诺机场公布的布局图](https://flyfresno.com/wp-content/uploads/2025/06/Appendix-A_ALP_FAT-ATCT-1.pdf#page=7)。游戏不还原管制与真实进场程序。场地按统一海拔整平，路面细节与塔台外形有简化。
+- 对照[美国国家气象局的云层说明](https://www.weather.gov/source/zhu/ZHU_Training_Page/clouds/cloud_development/clouds.htm)处理积云平底和起伏的云顶。低空散射和高空大气色调为视觉近似。体积云由离线三维噪声生成，程序根据视线积分密度、估计遮光并向地面投影。云量由玩家选择。高空薄云为独立的二维效果，晴空模式只关闭低空积云。云层没有实时数据，不改变飞行动力。重建密度数据使用 Python 3 的 NumPy、SciPy 运行 `scripts/cloud-volume.py`。
+- 机型外形依据、选用的发动机版本及厂商参考链接见 [AIRFRAME.md](AIRFRAME.md)。可打开[机队观察](previews/fleet.html)逐机对比。

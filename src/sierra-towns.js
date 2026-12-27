@@ -1,5 +1,8 @@
+import { cascades, diamond } from "./yosemite-sites.js";
+import fresno from "../data/yosemite-landmarks.json";
 import * as T from "three";
 import { unzlibSync } from "fflate";
+import additional from "../data/yosemite-towns.bin";
 import raw from "../data/sierra-towns.bin";
 import places from "../data/sierra-landmarks.json";
 import { group, bake, slab, box, cyl, sphere, rng } from "./mesh.js";
@@ -51,7 +54,7 @@ function townMaterial() {
   };
   return m;
 }
-function blocks(scene, height, obstacle) {
+function blocks(scene, height, obstacle, raw) {
   const data = unzlibSync(Uint8Array.from(atob(raw), (x) => x.charCodeAt(0)));
   const reader = new DataView(data.buffer, data.byteOffset, data.length);
   const cube = new T.BoxGeometry(),
@@ -76,7 +79,7 @@ function blocks(scene, height, obstacle) {
     for (; off < end; off += 10) {
       const x = baseX + reader.getUint16(off + 2, true),
         z = baseZ + reader.getUint16(off + 4, true);
-      if (!clear(x, z)) continue;
+      if (!clear(x, z) || Math.hypot(x - 228101, z - 98569) < 114) continue;
       const h = data[off + 8],
         w = data[off + 6],
         d = data[off + 7],
@@ -108,14 +111,14 @@ function blocks(scene, height, obstacle) {
     if (n) scene.add(mesh);
   }
 }
-function center(scene, height, obstacle) {
+function center(scene, height, obstacle, places, original) {
   const reno = group(scene);
   for (const [h, p] of places.parts) {
     const [xx, zz] = [p.map((v) => v[0]), p.map((v) => v[1])];
     const x = (Math.max(...xx) + Math.min(...xx)) * 0.5,
       z = (Math.max(...zz) + Math.min(...zz)) * 0.5;
     const y = height(x, z);
-    if (!clear(x, z)) continue;
+    if (!clear(x, z) || Math.hypot(x - 228101, z - 98569) < 114) continue;
     const w = Math.max(...xx) - Math.min(...xx),
       d = Math.max(...zz) - Math.min(...zz);
     obstacle(x, z, w, d, y + h, p);
@@ -150,19 +153,24 @@ function center(scene, height, obstacle) {
       road.rotation.y = -Math.atan2(d - b, c - a);
       road.rotation.z = Math.atan2(height(c, d) - height(a, b), len);
     }
-  sphere(
-    reno,
-    0x748b90,
-    225873,
-    height(225873, -211991) + 24,
-    -211991,
-    30,
-    30,
-    30,
-  );
+  if (original)
+    sphere(
+      reno,
+      0x748b90,
+      225873,
+      height(225873, -211991) + 24,
+      -211991,
+      30,
+      30,
+      30,
+    );
   bake(reno, false);
 }
 export function towns(scene, height, obstacle) {
-  blocks(scene, height, obstacle);
-  center(scene, height, obstacle);
+  blocks(scene, height, obstacle, raw);
+  blocks(scene, height, obstacle, additional);
+  center(scene, height, obstacle, places, true);
+  center(scene, height, obstacle, fresno, false);
+  cascades(scene, height);
+  diamond(scene, height, obstacle);
 }

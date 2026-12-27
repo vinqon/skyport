@@ -40,8 +40,32 @@ export const viewsites = [
     [200713, 1927, -148092],
     "山林、小岛和石墙遗迹",
   ],
+  [
+    "隧道观景台",
+    "Tunnel View Yosemite",
+    [238057, 1409, -10634],
+    [245570, 1690, -13125],
+    "酋长岩、新娘面纱瀑布和半圆顶",
+    38,
+  ],
+  [
+    "优胜美地瀑布",
+    "Yosemite Falls California",
+    [245260, 1580, -13500],
+    [245160, 1650, -15100],
+    "上瀑布的岩壁和下游溪谷",
+    43,
+  ],
+  [
+    "弗雷斯诺球场",
+    "Chukchansi Park Fresno",
+    [227920, 199, 98735],
+    [228101, 110, 98569],
+    "棒球场、看台和市中心街区",
+    48,
+  ],
 ];
-export function createVisits(camera, sun, renderer, enter, leave) {
+export function createVisits(camera, sun, renderer, enter, leave, inspect) {
   const $ = (id) => document.getElementById(id);
   const host = $("visits"),
     canvas = $("game");
@@ -53,6 +77,25 @@ export function createVisits(camera, sun, renderer, enter, leave) {
     elev = 0,
     magnification = 1,
     saved;
+  let model = null,
+    sites = viewsites;
+  function switchMode(showModel, chosen, shot = 0) {
+    model?.restore();
+    model = showModel ? inspect(chosen) : null;
+    sites = model?.choices ?? viewsites;
+    $("siteMode").textContent = model ? "看地标 O" : "看飞机 Z";
+    $("siteRef").hidden = !!model;
+    $("airframes").hidden = !model?.parked;
+    $("airframes")
+      .querySelectorAll("button")
+      .forEach((b, i) =>
+        b.setAttribute("aria-pressed", String(i === model?.number)),
+      );
+    $("siteChoices").innerHTML = sites
+      .map(([name], i) => '<button data-site="' + i + '">' + name + "</button>")
+      .join("");
+    select(shot);
+  }
   function select(i) {
     if (index === -1) {
       saved = {
@@ -69,13 +112,15 @@ export function createVisits(camera, sun, renderer, enter, leave) {
       $("layer").hidden = $("hud").hidden = true;
       host.hidden = false;
     }
-    index = (i + viewsites.length) % viewsites.length;
-    const [label, query, eye, target, note] = viewsites[index];
-    $("siteLabel").textContent = label;
+    index = (i + sites.length) % sites.length;
+    const [label, query, eye, target, note] = sites[index];
+    $("siteLabel").textContent = model ? model.name + " · " + label : label;
     $("siteNote").textContent = note;
-    $("siteRef").href =
-      "https://www.google.com/maps/search/" + encodeURIComponent(query);
-    $("siteIndex").textContent = "0" + (index + 1) + " / 05";
+    if (query)
+      $("siteRef").href =
+        "https://www.google.com/maps/search/" + encodeURIComponent(query);
+    $("siteIndex").textContent =
+      "0" + (index + 1) + " / " + String(sites.length).padStart(2, "0");
     center.set(...target);
     const v = V(...eye).sub(center);
     d = v.length();
@@ -99,15 +144,22 @@ export function createVisits(camera, sun, renderer, enter, leave) {
       z = center.z + Math.cos(theta) * arm * Math.cos(elev);
     camera.position.set(
       x,
-      Math.max(height(x, z) + 2, center.y + arm * Math.sin(elev)),
+      Math.max(
+        height(x, z) + (model ? 0.42 : 2),
+        center.y + arm * Math.sin(elev),
+      ),
       z,
     );
     camera.lookAt(center);
-    camera.fov = clamp((58 * 1.5) / camera.aspect, 47, 83);
+    const lens = sites[index][5] || 58;
+    camera.fov = clamp((lens * 1.5) / camera.aspect, lens * 0.8, 83);
     camera.updateProjectionMatrix();
   }
   function exit() {
     if (index < 0) return;
+    model?.restore();
+    model = null;
+    sites = viewsites;
     host.hidden = true;
     index = -1;
     drag = false;
@@ -128,14 +180,20 @@ export function createVisits(camera, sun, renderer, enter, leave) {
     if (code === "ArrowLeft") select(index - 1);
     if (code === "ArrowRight") select(index + 1);
     if (code === "KeyR") select(index);
-    if (code === "KeyO" || code === "Escape" || code === "KeyM") exit();
+    if (model?.parked && /^Digit[1-5]$/.test(code))
+      switchMode(true, +code.slice(-1) - 1, index);
+    if (code === "KeyO" || code === "KeyZ") {
+      if ((code === "KeyZ") === !!model) exit();
+      else switchMode(!model);
+    }
+    if (code === "Escape" || code === "KeyM") exit();
     return true;
   }
-  $("siteChoices").innerHTML = viewsites
-    .map(([name], i) => '<button data-site="' + i + '">' + name + "</button>")
-    .join("");
   host.onclick = (e) => {
     if (e.target.dataset.site) select(+e.target.dataset.site);
+    if (e.target.id === "siteMode") switchMode(!model);
+    if (e.target.dataset.airframe)
+      switchMode(true, +e.target.dataset.airframe, index);
     if (e.target.id === "exitVisit") exit();
     if (e.target.id === "resetVisit") select(index);
   };
@@ -148,7 +206,7 @@ export function createVisits(camera, sun, renderer, enter, leave) {
   canvas.addEventListener("pointermove", (e) => {
     if (drag && index >= 0) {
       theta -= e.movementX * 0.004;
-      elev = clamp(elev + e.movementY * 0.004, -0.17, 1.46);
+      elev = clamp(elev + e.movementY * 0.004, model ? -1.36 : -0.17, 1.46);
     }
   });
   for (const ev of ["pointerup", "pointercancel"])
@@ -168,7 +226,12 @@ export function createVisits(camera, sun, renderer, enter, leave) {
     { passive: false },
   );
   return {
-    select,
+    select(i) {
+      switchMode(false, null, i);
+    },
+    aircraft() {
+      switchMode(true);
+    },
     key,
     pose,
     get active() {

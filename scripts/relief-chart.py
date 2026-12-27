@@ -76,7 +76,23 @@ for _, X, Z, spacing, nx, nz, left, top, _zoom in json.loads(
     )
     weight = np.clip(delta / 22, 0, 1)
     h = h + (ph - h) * weight
-for stem in ("mountain", "water"):
+sierras = (
+    np.fromfile("data/yosemite-relief.bin", dtype="<i2")
+    .reshape(-1, 1538)
+    .cumsum(axis=1, dtype=np.int32)
+)
+for _, X, Z, spacing, nx, nz, left, top, _zoom in sorted(
+    json.loads(Path("data/yosemite-grids.json").read_text()), key=lambda grid: -grid[3]
+):
+    px = (x - X) / spacing
+    pz = (z - Z) / spacing
+    delta = np.minimum(np.minimum(px, nx - 1 - px), np.minimum(pz, nz - 1 - pz))
+    ph = map_coordinates(
+        sierras[top : top + nz, left : left + nx], [pz, px], order=1, mode="nearest"
+    )
+    weight = np.clip(delta / 22, 0, 1)
+    h = h + (ph - h) * weight
+for stem in ("mountain", "water", "southern"):
     mask = np.unpackbits(np.fromfile(f"data/{stem}-mask.bin", dtype=np.uint8)).reshape(
         (4096, 4096)
     )

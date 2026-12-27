@@ -1,3 +1,5 @@
+import { exterior } from "./inspection.js";
+import { weather, conditions } from "./cumulus.js";
 import { createVisits } from "./visits.js";
 let visits;
 import { points, chartMarkup, openChart } from "./chart.js";
@@ -224,8 +226,8 @@ function cityFlight(site = "city") {
   for (let l = 0; l < 8600; l += 125)
     y = Math.max(y, height(x + l * Math.sin(h), z - l * Math.cos(h)) + 205);
   Object.assign(f, { x, z, y, h });
-  f.speed = 121;
-  f.ias = 117;
+  f.speed = y > 8000 ? 232 : 121;
+  f.ias = f.speed * Math.sqrt(air(y).rho / 1.225);
   f.gear = false;
   f.gearPos = 0;
   f.park = false;
@@ -447,7 +449,16 @@ function fly(dt) {
     );
 }
 function action(code) {
+  if (code === "KeyK" && !panel) {
+    weather.value = (weather.value + 1) % conditions.length;
+    $("clouds").lastElementChild.textContent = conditions[weather.value];
+    return;
+  }
   if (visits?.key(code)) return;
+  if (code === "KeyZ" && !panel) {
+    visits.aircraft();
+    return;
+  }
   if (code === "KeyO" && !panel) {
     visits.select(0);
     return;
@@ -620,14 +631,17 @@ function path(points, stroke, width) {
 function compass(h) {
   if (W < 945) return;
   c.save();
-  c.translate(W / 2, 28);
+  // Keep the heading clear of the view and weather buttons on laptop screens.
+  const margin = flight && W < 1220 ? 0.402 : flight && W < 1400 ? 0.443 : 0.5;
+  c.translate(W * margin, W <= 1050 ? 18 : 28);
+  const radius = W < 1220 ? 106 : W < 1400 ? 130 : 162;
   c.shadowColor = "#11243399";
   c.shadowBlur = 5;
   let deg = h / rad;
   for (let i = Math.floor(deg / 5) * 5 - 40; i < deg + 40; i += 5) {
     let x = (i - deg) * 4.35;
-    if (Math.abs(x) < 30) continue;
-    c.globalAlpha = clamp((173 - Math.abs(x)) / 40, 0.08, 1);
+    if (Math.abs(x) < 30 || Math.abs(x) > radius) continue;
+    c.globalAlpha = clamp((radius - Math.abs(x)) / 40, 0.08, 1);
     path(
       [
         [x, 0],
@@ -1004,6 +1018,8 @@ function show(name) {
         ["R / N", "展开滑行图 / 开关绿色路线"],
         ["I", "切换地面推力限速"],
         ["O", "暂停飞行并近看地标"],
+        ["Z", "暂停并近看飞机，步行时可用 1 至 5 切换机型"],
+        ["K", "切换晴空、散云和多云"],
         ["T", "对正 28R 后飞往所选机场"],
         ["B", "停机刹车开关"],
         ["空格 / X", "刹车 / 反推"],
@@ -1391,7 +1407,7 @@ function init() {
     far: 900,
   });
   sun.shadow.camera.updateProjectionMatrix();
-  updateSky = world(scene);
+  updateSky = world(scene, render);
   planes = airport(scene);
   deck = makeDeck();
   showArrows = groundGuide(scene);
@@ -1403,6 +1419,7 @@ function init() {
     render,
     () => {
       key.clear();
+      showArrows(null, false);
       releasePointer();
     },
     () => {
@@ -1410,7 +1427,10 @@ function init() {
       key.clear();
       render.shadowMap.needsUpdate = true;
     },
+    (chosen) => exterior(planes, flight, player, chosen),
   );
+  $("clouds").onclick = () => action("KeyK");
+  $("inspect").onclick = () => action("KeyZ");
   $("visit").onclick = () => visits.select(0);
   position(0, true);
   frame(performance.now());

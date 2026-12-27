@@ -22,16 +22,27 @@ span,small{font:12px Menlo,monospace;color:#91adbf;margin-right:11px}aside{margi
 p{line-height:1.75;margin:0;color:#a7bdcd;flex:1}small{white-space:nowrap;margin:0}
 @media(max-width:780px){section{display:flex;flex-direction:column;gap:9px}nav{flex-direction:row;max-height:none}nav button{width:auto;white-space:nowrap}aside{flex-wrap:wrap}p{flex-basis:100%}h1{font-size:15px}header b{font-size:12px;letter-spacing:1.4px}figcaption{font-size:12px;bottom:5px;left:6px}}
 </style></head>
-<body><main><header><b>SKYPORT</b><h1>湾区与山地实机图集</h1><a href="../Skyport.html">开始飞行 ↗</a></header>
+<body><main><header><b>SKYPORT</b><h1>湾区与山地实机图集</h1><a href="fleet.html">机队</a><a href="landmarks.html">地标</a><a href="../Skyport.html">开始飞行 ↗</a></header>
 <section><div><figure><img id="photo" alt=""><figcaption id="title"></figcaption></figure><aside>
 <p id="caption"></p><button id="back" aria-label="上一张">‹</button><small></small><button id="next" aria-label="下一张">›</button>
 </aside></div><nav aria-label="查看地点"></nav></section>
 </main>
 <script>
 const list=[
+['valley','优胜美地谷','从西侧沿谷飞行。山谷核心的高程采样间距为 18.75 米。'],
+['dome','半圆顶','优胜美地东侧的山崖和林地，云底会随区域升高。'],
+['fresno','弗雷斯诺','弗雷斯诺市中心的棒球场、街道和建筑。'],
+['airport-fresno','弗雷斯诺机场','从 11L 进近端看两条平行跑道及航站区。'],
+['kfLanding','弗雷斯诺停稳','旧金山机位出发，经优胜美地，自动进近并在 11L 停稳。'],
+['airport-castle','卡斯尔机场','跑道和机坪旁的滑行道依据开放街图生成。'],
+['castle','卡斯尔进近','从旧金山飞向中央谷地，接近卡斯尔机场的 13 号跑道。'],
+['high','万米巡航 · 散云','巡航时按 K 可以切换云量。云底、云顶、光照和地表投影采用程序模拟。'],
+['deck-clouds','万米巡航 · 多云','加大云量后，从上方观察云层间的缝隙。'],
+['clear','万米巡航 · 晴空','原航向连续切换云量，对比高空无低云时的地表。'],
+['cruise','787-9 机外近看','飞行中按 Z 暂停并查看飞机，按 Esc 返回驾驶。'],
 ['port','奥克兰港','沿水道看港口的吊机、集装箱和货轮。按 M 选「奥克兰港」可在游戏中飞过这里。'],
 ['flightdeck','787-9 进近','风挡前的绿色抬头显示会随飞行状态更新。Y 可以收起显示板。'],
-['map','北加州航图','十四座机场。可选择目的地、缩放航图，或在地图上任意位置放下观景点。'],
+['map','区域航图','十六座机场。可选择目的地、缩放航图，或在地图上任意位置放下观景点。'],
 ['apron','旧金山停机坪','按 1 至 5 可到五个机位前。登机后需要自己松开停机刹车并驶向跑道。'],
 ['cockpit','A320neo 驾驶舱','驾驶舱主面板。按 9 看仪表，0 查看顶板，减号查看油门台。'],
 ['lineup','28R 跑道','沿 C、C2 滑行道出发，进入跑道对正后按 T 可飞往所选机场。'],

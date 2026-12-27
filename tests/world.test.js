@@ -138,12 +138,22 @@ for (const arrival of destinations.slice(1))
       f.r = arrival;
       f.departure = r;
       f.tour = true;
-      let low = Infinity;
+      let low = Infinity,
+        aboveValley = Infinity;
       for (let i = 0; i < 90 * 3300; i++) {
         const u = tourPilot(f);
         step(f, u, 1 / 90, env);
+        if (f.x > 232000 && f.x < 252000 && f.z < -5000 && f.z > -19500)
+          aboveValley = Math.min(aboveValley, f.agl);
         if (f.y > 650 && f.autopilot === "tour") low = Math.min(low, f.agl);
         if (f.crash || f.park) break;
+      }
+      if (arrival.code === "KFAT") {
+        assert.ok(
+          Number.isFinite(aboveValley) && aboveValley > 450,
+          "Valley terrain clearance " + aboveValley,
+        );
+        console.log(a.name, "Yosemite min AGL", Math.floor(aboveValley));
       }
       assert.ok(
         f.landed &&
@@ -203,4 +213,14 @@ test("Tahoe shoreline and water collision height", () => {
     assert.equal(env.water(x, z), false, code);
     assert.ok(Math.abs(height(x, z) - runway.y) < 2, code);
   }
+});
+
+test("Yosemite cliff relief and valley river agree with southern mask", () => {
+  const floor = height(240190, -11300);
+  assert.ok(floor > 1150 && floor < 1350);
+  assert.ok(height(250810, -14088) - floor > 1100);
+  const strip = Array.from({ length: 301 }, (_, k) =>
+    env.water(242500, -13600 + k * 7),
+  );
+  assert.ok(strip.includes(true) && strip.includes(false));
 });

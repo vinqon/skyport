@@ -100,7 +100,7 @@ try {
     if (m.type() === "error") errors.push(m.text());
   });
   await p.goto("file://" + resolve("cache/route-driver.html"));
-  for (const code of ["KSMF", "KMRY", "KRNO", "KTVL"]) {
+  for (const code of ["KSMF", "KMRY", "KRNO", "KTVL", "KMER", "KFAT"]) {
     await p.evaluate(() => window.stages());
     await p.locator("button.field").filter({ hasText: code }).click();
     await p.getByRole("button", { name: "返回驾驶" }).click();

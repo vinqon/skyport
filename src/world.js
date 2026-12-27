@@ -1,3 +1,4 @@
+import { skyPass, cloudRead } from "./cumulus.js";
 import { towns } from "./sierra-towns.js";
 import { emeraldBay } from "./sierra-island.js";
 import { trees } from "./sierra-trees.js";
@@ -11,11 +12,11 @@ import {
 } from "./city-region.js";
 import fieldPlans from "../data/field-plans.json";
 import { regional, levelAirport, gradingShader } from "./fields.js";
-import { atmosphere, reflections } from "./daylight.js";
+import { atmosphere, reflections, aerial } from "./daylight.js";
 import * as T from "three";
 import { unzlibSync } from "fflate";
 import { clamp, runways, fleet } from "./flight.js";
-import { V, rng, texture } from "./mesh.js";
+import { V, rng } from "./mesh.js";
 import data from "../data/bay.json";
 
 import close from "../data/terrain10.bin";
@@ -261,12 +262,22 @@ export const env = {
     return false;
   },
 };
-function heightMap(raw, n = 1601, m = n) {
+// The inner and outer 1601-square grids use separate channels, saving
+// a sampler on devices limited to sixteen active texture bindings.
+function heightMap(raw, n = 1601, m = n, second = null) {
+  let data;
+  if (second) {
+    data = new Uint16Array(raw.length * 2);
+    for (let i = 0; i < raw.length; i++) {
+      data[i * 2] = T.DataUtils.toHalfFloat(raw[i] * 0.5);
+      data[i * 2 + 1] = T.DataUtils.toHalfFloat(second[i] * 0.5);
+    }
+  }
   const tex = new T.DataTexture(
-    Uint16Array.from(raw, (v) => T.DataUtils.toHalfFloat(v * 0.5)),
+    data || Uint16Array.from(raw, (v) => T.DataUtils.toHalfFloat(v * 0.5)),
     n,
     m,
-    T.RedFormat,
+    second ? T.RGFormat : T.RedFormat,
     T.HalfFloatType,
   );
   tex.magFilter = tex.minFilter = T.LinearFilter;
@@ -279,11 +290,10 @@ uniform vec3 sun;
 uniform float time;
 float noise2(vec2 p){return texture2D(noiseTex,p/256.).r;}
 float cloud(vec2 p){return noise2(p)*.53+noise2(p*2.04)*.26+noise2(p*4.13)*.135+noise2(p*8.28)*.075;}
-vec3 horizon(vec3 dir){
- return mix(vec3(.78,.862,.906),vec3(1.,.895,.72),pow(max(0.,dot(dir,sun)),4.));
-}
+${aerial}
+${cloudRead}
 `;
-export function world(scene) {
+export function world(scene, renderer) {
   const random = rng(9),
     noiseTex = new T.DataTexture(
       Uint8Array.from({ length: 65536 }, () => random() * 256),
@@ -301,10 +311,9 @@ export function world(scene) {
     westHeights: { value: westTexture(heightMap) },
     fineMap: { value: heightMap(hills, 1281) },
     noiseTex: { value: noiseTex },
-    sun: { value: V(0.67, 0.57, 0.42).normalize() },
+    sun: { value: V(285, 280, 210).normalize() },
     time: { value: 0 },
-    nearMap: { value: heightMap(local) },
-    farMap: { value: heightMap(region) },
+    nearMap: { value: heightMap(local, 1601, 1601, region) },
   };
   towns(scene, height, obstacle);
   emeraldBay(scene, height, obstacle);
@@ -335,7 +344,7 @@ export function world(scene) {
       vertexShader: `
  #include <common>
  #include <logdepthbuf_pars_vertex>
- uniform sampler2D nearMap,farMap,fineMap,westHeights,shadeAtlas;
+ uniform sampler2D nearMap,fineMap,westHeights,shadeAtlas;
  ${shoreShader}
  varying vec3 v;
  varying float el;
@@ -343,10 +352,20 @@ export function world(scene) {
  vec2 ij=position.xy*212.;
  vec2 off=ij*31.25+sign(ij)*(pow(max(vec2(0.),abs(ij)-107.),vec2(2.))*1.04+pow(max(vec2(0.),abs(ij)-156.),vec2(2.7))*4.5);
  vec2 p=off+floor(cameraPosition.xz/31.25+.5)*31.25;
+ // Subdivide close terrain in Yosemite. Blend back to the normal outer
+ // rings before the original long-distance falloff begins.
+ if(cameraPosition.x>230000.&&cameraPosition.x<258000.&&abs(cameraPosition.z+14600.)<9000.){
+    vec2 t=abs(ij);
+    vec2 localStep=sign(ij)*(t*9.375+pow(max(t-vec2(79.),vec2(0.)),vec2(2.))*.604);
+    vec2 anchor=vec2(231500.,-21000.);
+    vec2 focus=anchor+floor((cameraPosition.xz-anchor)/9.375+.5)*9.375;
+    p=mix(focus+localStep,p,smoothstep(vec2(90.),vec2(154.),t));
+    off=p-cameraPosition.xz;
+ }
  float r=max(abs(p.x),abs(p.y));
  vec2 fp=p-vec2(2000.,-11000.);
  float fd=max(abs(fp.x),abs(fp.y));
- el=mix(texture2D(nearMap,.5+p/(125.*1601.)).r,texture2D(farMap,.5+p/(1000.*1601.)).r,clamp((r-94000.)/5000.,0.,1.));
+ el=mix(texture2D(nearMap,.5+p/(125.*1601.)).r,texture2D(nearMap,.5+p/(1000.*1601.)).g,clamp((r-94000.)/5000.,0.,1.));
  ${heightShader}
  el=mix(el,texture2D(fineMap,.5+fp/(31.25*1281.)).r,clamp((20000.-fd)/1000.,0.,1.));
  ${gradingShader}
@@ -368,31 +387,7 @@ export function world(scene) {
   );
   ground.frustumCulled = false;
   scene.add(ground);
-  const cloudtex = texture(512, 512, (c, w, h) => {
-    for (let i = 0; i < 320; i++) {
-      const a = 6.283 * random(),
-        l = Math.sqrt(random());
-      const x = w * (0.5 + 0.395 * l * Math.sin(a)),
-        y = h * (0.5 + 0.31 * l * Math.cos(a));
-      const r = 19 + random() * 43;
-      const grad = c.createRadialGradient(x, y, r * 0.15, x, y, r);
-      const tone = Math.floor(
-        255 - 28 * clamp(y / h - 0.3, 0, 1) - 12 * random(),
-      );
-      grad.addColorStop(
-        0,
-        "rgba(" + tone + "," + Math.min(255, tone + 3) + ",255,.46)",
-      );
-      grad.addColorStop(
-        0.6,
-        "rgba(" + tone + "," + Math.min(255, tone + 3) + ",255,.32)",
-      );
-      grad.addColorStop(1, "rgba(255,255,255,0)");
-      c.fillStyle = grad;
-      c.fillRect(x - r, y - r, r * 2, r * 2);
-    }
-  });
-  const clouds = groupClouds(scene, cloudtex, random);
+  const drawWeather = skyPass(renderer, uniforms);
   return (camera, time, f) => {
     if (f && f.agl < 250) {
       uniforms.airframe.value.set(f.x, f.z, f.y + f.a.deck, f.a.len);
@@ -408,37 +403,6 @@ export function world(scene) {
     updateAirfields(camera);
     sky.position.copy(camera.position);
     uniforms.time.value = time;
-    clouds.position.set(
-      Math.round(camera.position.x / 80000) * 80000,
-      0,
-      Math.round(camera.position.z / 80000) * 80000,
-    );
+    drawWeather(camera);
   };
-}
-function groupClouds(scene, map, random) {
-  const clouds = new T.Group();
-  scene.add(clouds);
-  const m = new T.SpriteMaterial({
-    map,
-    opacity: 0.3,
-    depthWrite: false,
-    color: 0xfffcf6,
-  });
-  for (let i = 0; i < 29; i++) {
-    let x = random() * 106000 - 53000,
-      z = random() * 106000 - 53000,
-      y = 1500 + random() * 2300;
-    for (let j = 0; j < 9; j++) {
-      const o = new T.Sprite(m);
-      clouds.add(o);
-      const s = 680 + random() * 1750;
-      o.scale.set(s * 1.43, s * 0.65, 1);
-      o.position.set(
-        x + random() * 5500,
-        y + random() * 720,
-        z + random() * 2250,
-      );
-    }
-  }
-  return clouds;
 }

@@ -39,13 +39,16 @@ try {
     console.log(name);
   };
   await p.keyboard.press("o");
-  assert.equal(await p.locator("#siteChoices button").count(), 5);
+  assert.equal(await p.locator("#siteChoices button").count(), 8);
   for (const [i, label] of [
     "ferry",
     "ladies",
     "palace",
     "terminal",
     "island",
+    "tunnel",
+    "falls",
+    "stadium",
   ].entries()) {
     await p.locator('[data-site="' + i + '"]').click();
     assert.ok(

@@ -257,12 +257,19 @@ glass.onBeforeCompile = (shader) => {
     "#include <opaque_fragment>",
     `
  vec3 reflected = inverseTransformDirection(reflect(-normalize(vViewPosition),normal), viewMatrix);
+ float apron=1.-smoothstep(.014,.218,reflected.y);
+ vec2 bank=reflected.xz/(.205+abs(reflected.y));
+ float clouds=.45+.23*sin(bank.x*15.+bank.y*7.)+.18*sin(bank.y*21.+bank.x*11.)+.113*sin(bank.x*19.-bank.y*43.);
+ float skyline=step(reflected.y,.04+.024*sin(floor(atan(reflected.x,reflected.z)*29.)*66.47));
+
  float sky = smoothstep(-.037, .136, reflected.y);
  float horizon = exp(-abs(reflected.y)*12.);
  float f = pow(1.-abs(dot(normalize(vViewPosition),normal)),3.);
  vec3 reflection = mix(vec3(.054,.056,.056),vec3(.044,.128,.188),sky);
- reflection+=vec3(.15,.21,.25)*horizon;
- outgoingLight=outgoingLight*.418+reflection*(.438+.62*f);
+ reflection+=vec3(.21,.25,.315)*horizon;
+ reflection+=vec3(.122,.133,.14)*smoothstep(.31,.82,clouds)*(.66+.33*sky);
+ reflection*=1.-apron*skyline*.54;
+ outgoingLight=outgoingLight*.372+reflection*(.477+.59*f);
  diffuseColor.a=min(1.,.62+.34*f);
  #include <opaque_fragment>
  `,

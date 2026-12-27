@@ -27,9 +27,13 @@ span{background:#07131cda;padding:5px 12px;border-radius:5px;font-size:12px;lett
 <img id="current" alt="本轮新版画面"><img id="old" alt="上一版画面">
 <div class="legend"><span>上一版</span><span>当前版</span></div><div id="bar"></div>
 <input type="range" value="38" aria-label="左右拖动对比画面"></figure>
-<p id="notes"></p><p>拖动白线，或按左右方向键查看差异。前三组用相同的相机和灯光对比街区模型。其余来自两版游戏，飞行中的取景有少许差别。</p></main>
+<p id="notes"></p><p>拖动白线，或按左右方向键查看差异。前四组是本轮飞机开发版本的同机位对比，后三个街区保留上一轮对比。飞行中的取景有少许差别。</p></main>
 <script>
 const scenes=[
+ ['fan','风扇','A320neo 进气口近看。新模型采用扭转叶片、轮毂和分层唇口。'],
+ ['gear','前起落架','观察轮毂、滚动面、管线和支柱。'],
+ ['glass','机头风挡','观察玻璃反射、轮廓和测量探头。'],
+ ['door','舱门','对比门框、操作标记及机身检修细节。'],
  ['block-row','彩绘女士','同一视角下对比简化楼块和逐栋搭建的木屋、坡道与街树。'],
  ['block-financial','金融区','比较真实建筑轮廓、屋顶设备和街道边界。'],
  ['block-oakland','奥克兰','查看街区内建筑高度、外轮廓和屋顶的变化。'],

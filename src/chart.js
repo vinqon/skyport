@@ -6,6 +6,10 @@ import bay from "../data/city-aerial-bay.jpg";
 
 const u = (x, z, y, h, label) => ({ x, z, y, h, label });
 export const points = {
+  yosemite: u(236500, -10700, 2700, 1.225, "优胜美地谷"),
+  halfdome: u(246350, -13190, 3040, 1.29, "半圆顶"),
+  fresno: u(224400, 98800, 522, 0.6, "弗雷斯诺市区"),
+  high: u(111600, -44050, 10400, 1.13, "万米巡航"),
   city: u(-2370, -17210, 395, 0.264, "市区上空"),
   bridge: u(-8410, -20120, 298, -0.375, "金门大桥"),
   sj: u(44820, 33020, 468, -0.74, "圣何塞市区"),
@@ -58,7 +62,7 @@ export function chartMarkup(r, f) {
  <div class="geoGrid"><div class="mapStage"><canvas width="1440" height="876" id="chart" aria-label="北加州地形与机场，滚轮可缩放，拖动可平移"></canvas>
  <div class="zoomTools"><button data-action="closer" aria-label="放大">＋</button><button data-action="further" aria-label="缩小">−</button><button data-action="fit">航线</button><button data-action="allFields">全区</button></div>
  <div id="coords">拖动平移　·　滚轮缩放　·　点击地图放置观景点</div></div>
- <div class="fields"><div>目的机场 <small>跑道 / 长度</small></div>
+ <div class="fields" style="--fields:${destinations.length}"><div>目的机场 <small>跑道 / 长度</small></div>
  ${destinations.map((a, i) => `<button class="field" data-action="dest${i}" aria-pressed="${r === a}"><b>${a.code}</b>${fieldNames[a.code]}<em>${a.id}　${Math.round(a.len)} m</em></button>`).join("")}</div></div>
  <div class="infoBar"><div><b>${depart ? "旧金山出发" : f?.tour ? "正在飞行" : "当前目标"}　/　${name}${r === initial && (depart || f?.tour) ? "环飞" : ""}　${r.id}</b>
  <span>${depart || f?.tour ? "计划约 " + route.km + " 公里" : "距跑道 " + (Math.hypot(f.x - r.x, f.z - r.z) / 1000).toFixed(1) + " 公里"}　·　真航向 ${direction}°　·　海拔 ${r.y} 米</span></div>

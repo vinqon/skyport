@@ -1,3 +1,9 @@
+import {
+  coatUniforms,
+  coatFunctions,
+  coating,
+  skinNormal,
+} from "./aircraft-coating.js";
 import { detailMap } from "./aircraft-skin.js";
 import * as T from "three";
 import { bake } from "./mesh.js";
@@ -65,19 +71,24 @@ export function finishMaterial(material, shape, kind, door) {
     (batch ? "#define PART_BATCH\n" : "") +
     (body ? "#define AIRFRAME\n" : "") +
     (kind === "wing" || kind === "skin" ? "#define WING_PANEL\n" : "") +
+    (kind === "gear" ? "#define WHEEL_WELL\n" : "") +
     (kind === "tail" ? "#define TAIL\n" : "") +
     (kind === "cowling" ? "#define NACELLE\n" : "") +
     (kind === "paint" ? "#define LIVERY\n" : "") +
     (kind === "stairs" ? "#define LADDER\n" : "");
   material.customProgramCacheKey = () => "aircraft-2-" + kind;
   material.onBeforeCompile = (shader) => {
-    if (kind === "paint") shader.uniforms.coatDetail = { value: detailMap() };
+    if (kind === "paint") {
+      shader.uniforms.coatDetail = { value: detailMap() };
+      Object.assign(shader.uniforms, coatUniforms(shape));
+    }
     shader.uniforms.dimensions = {
       value: new T.Vector3(shape.r, shape.H, shape.L),
     };
     shader.uniforms.doorSlot = { value: door || new T.Vector3(0, 0, 0) };
     const varying = `
  varying vec3 partPosition;
+ varying vec3 axisLocal;
  varying vec3 sunLocal;
  #ifdef PART_BATCH
  varying vec3 partFinish;
@@ -96,6 +107,7 @@ export function finishMaterial(material, shape, kind, door) {
         `
  #include <begin_vertex>
  partPosition=position;
+ axisLocal=normalize(mat3(modelViewMatrix)*vec3(0.,0.,1.));
  sunLocal=normalize(vec3(.67,.57,.42)*mat3(modelMatrix));
  #ifdef PART_BATCH
  partFinish=surface;
@@ -110,6 +122,7 @@ export function finishMaterial(material, shape, kind, door) {
  uniform vec3 doorSlot;
  #ifdef LIVERY
  uniform sampler2D coatDetail;
+ ${coatFunctions}
  #endif
  ` +
       shader.fragmentShader;
@@ -124,11 +137,7 @@ export function finishMaterial(material, shape, kind, door) {
  #ifdef LIVERY
  vec2 edge=abs(partPosition.yz-doorSlot.yz)-vec2(.816,.348);
  if(doorSlot.x>.5 && partPosition.x<-.37*dimensions.x && length(max(edge,0.)) < .17)discard;
- vec2 skinUV=vec2(partPosition.z,vMapUv.y*6.283185*dimensions.x)/1.85;
- float coat=texture2D(coatDetail,skinUV).r-.844;
- float region=smoothstep(-.483,-.387,partPosition.z/dimensions.z);
- diffuseColor.rgb*=1.+coat*region*.39;
- spec.x=clamp(spec.x-coat*.244,.158,.56);
+ ${coating}
  // Dark cabin glazing in the colour map responds more sharply than paint.
  float window=1.-smoothstep(.055,.16,max(diffuseColor.b,diffuseColor.g));
  spec=mix(spec,vec3(.14,.25,.83),window);
@@ -143,6 +152,11 @@ export function finishMaterial(material, shape, kind, door) {
  roughnessFactor=spec.x;
  `,
     );
+    if (kind === "paint")
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <normal_fragment_maps>",
+        "#include <normal_fragment_maps>\n" + skinNormal,
+      );
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <opaque_fragment>",
       `
@@ -189,6 +203,11 @@ export function finishMaterial(material, shape, kind, door) {
  #ifdef TAIL
  occlusion*=mix(.64,1.,smoothstep(.86,1.53,hull))*smoothstep(-.1, .275, u)+1.-smoothstep(-.1,.275,u);
  #endif
+ #endif
+ #ifdef WHEEL_WELL
+ float seam=abs(fract(p.y*8.)-.5);
+ occlusion*=.57+.231*smoothstep(.27,.91,length(p.yz))+.068*smoothstep(.21,.64,abs(p.x));
+ outgoingLight*=vec3(.951,.967,1.);
  #endif
  #ifdef LADDER
  float edges=1.-smoothstep(.49,.83,abs(p.x));

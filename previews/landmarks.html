@@ -169,6 +169,7 @@
       href="regional.html"
       >查看航线和驾驶舱图集</a
     >
+    <a href="fleet.html">查看机队</a>
   </footer>
   <script>
     const rows = [
@@ -201,6 +202,24 @@
         "翡翠湾",
         "Emerald Bay State Park Lake Tahoe",
         "从水面上方看范内特岛的松树、岩壁和石墙遗迹。位置依据地图，树木和岩面根据环境特征生成。",
+      ],
+      [
+        "tunnel",
+        "隧道观景台",
+        "Tunnel View Yosemite",
+        "与观景台实拍对比左侧的酋长岩、右侧新娘面纱瀑布、近处松林与远方半圆顶。游戏相机略高，地形来自公开高程网格。",
+      ],
+      [
+        "falls",
+        "优胜美地瀑布",
+        "Yosemite Falls California",
+        "由山谷望向瀑布。水流沿溪流中心线与地形落差生成，水量为模拟。",
+      ],
+      [
+        "stadium",
+        "弗雷斯诺球场",
+        "Chukchansi Park Fresno",
+        "观察市区街道中的棒球场。看台和球场尺寸根据地图估计。",
       ],
     ];
     const $ = (s) => document.querySelector(s),
@@ -239,6 +258,6 @@
       if (e.key === "ArrowRight") show(current + 1);
       if (e.key === "ArrowLeft") show(current - 1);
     };
-    show(0);
+    show(5);
   </script>
 </html>

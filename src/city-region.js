@@ -1,3 +1,6 @@
+import { centralLocations, southernRange } from "./yosemite.js";
+import valleyAtlas from "../data/yosemite-relief.bin";
+import valleyGrids from "../data/yosemite-grids.json";
 import { mountainLocations, sierraBackground } from "./sierra-imagery.js";
 import { tiled, readTiles } from "./city-tile-cache.js";
 import * as T from "three";
@@ -12,7 +15,9 @@ import sts from "../data/city-santarosa.jpg";
 
 // 320 x 320 km regional grid + local detail patches. The first patch
 // supplements the old 200 km square. The remaining patches supersede it.
-const side = 2052;
+const oldSide = 2052,
+  eastSide = 1538;
+const side = oldSide + eastSide;
 const rows = 4096;
 function parseElevations(url) {
   return new Int16Array(
@@ -23,13 +28,20 @@ function parseElevations(url) {
 // 2052..4095 in the same atlas as the Central Valley and coastal terrain.
 function unpack() {
   const field = new Int16Array(side * rows);
-  field.set(parseElevations(atlas));
-  const mountain = parseElevations(mountainAtlas);
-  for (let j = 0; j < mountain.length; j += side) {
-    let h = 0;
-    for (let i = 0; i < side; i++) {
-      h += mountain[i + j];
-      field[side * side + i + j] = h * 2;
+  const western = parseElevations(atlas);
+  for (let j = 0; j < oldSide; j++)
+    field.set(western.subarray(j * oldSide, (j + 1) * oldSide), j * side);
+  for (const [source, width, x0, y0] of [
+    [mountainAtlas, oldSide, 0, oldSide],
+    [valleyAtlas, eastSide, oldSide, 0],
+  ]) {
+    const mountain = parseElevations(source);
+    for (let j = 0; j < mountain.length; j += width) {
+      let h = 0;
+      for (let i = 0; i < width; i++) {
+        h += mountain[i + j];
+        field[(y0 + j / width) * side + i + x0] = h * 2;
+      }
     }
   }
   return field;
@@ -61,10 +73,33 @@ regions.splice(
       rx,
       rz,
       a: i + (n - 1) * 0.5,
-      b: side + j + (m - 1) * 0.5,
+      b: oldSide + j + (m - 1) * 0.5,
       blend: id === 0 ? 10000 : 1500,
     };
   }),
+);
+// Finer canyon cells supersede regional patches. Field-specific California
+// grading is still applied afterwards in world.js.
+regions.splice(
+  1 + mountainGrids.length,
+  0,
+  ...[...valleyGrids]
+    .sort((a, b) => b[3] - a[3])
+    .map(([name, west, north, step, n, m, i, j]) => {
+      const rx = step * (n - 1) * 0.5,
+        rz = step * (m - 1) * 0.5;
+      return {
+        name,
+        x: west + rx,
+        z: north + rz,
+        step,
+        rx,
+        rz,
+        a: oldSide + i + (n - 1) * 0.5,
+        b: j + (m - 1) * 0.5,
+        blend: step > 100 ? 12000 : step < 20 ? 700 : 1800,
+      };
+    }),
 );
 function at(x, z) {
   const i = Math.floor(x),
@@ -98,7 +133,7 @@ export const heightShader = regions
  vec2 offset=p-vec2(${num(x)},${num(z)});
  float insideTile=min(${num(rx)}-abs(offset.x),${num(rz)}-abs(offset.y));
  if(insideTile>0.){
- vec2 uv=(vec2(${num(a + 0.5)},${num(b + 0.5)})+offset/${num(step)})/vec2(2052.,4096.);
+ vec2 uv=(vec2(${num(a + 0.5)},${num(b + 0.5)})+offset/${num(step)})/vec2(3590.,4096.);
  float blendWeight=min(1.,insideTile/${num(blend)})${i ? "" : "*clamp((r-94000.)/5000.,0.,1.)"};
  el=mix(el,texture2D(westHeights,uv).r,blendWeight);
  }
@@ -116,6 +151,7 @@ const photos = [
   [sts, -50000, -109000, 26000],
 ];
 export function regionImages(uniforms) {
+  const centralMap = southernRange(uniforms);
   const mountainMap = sierraBackground(uniforms);
   const loader = new T.TextureLoader();
   const cache = [
@@ -127,6 +163,7 @@ export function regionImages(uniforms) {
       tex: loader.load(src),
     })),
     ...tiled.map((item) => ({ ...item })),
+    ...centralLocations.map((item) => ({ ...item })),
     ...mountainLocations.map((item) => ({ ...item })),
   ];
   const broad = loader.load(cali);
@@ -138,6 +175,7 @@ export function regionImages(uniforms) {
   let current = null;
   return (camera) => {
     mountainMap(camera);
+    centralMap(camera);
     const { x, z } = camera.position;
     let best = 24000,
       next = null;

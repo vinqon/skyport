@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Skyport · 机队观察</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      background: #0b161e;
+      color: #e1edf2;
+      font:
+        15px system-ui,
+        "PingFang SC",
+        sans-serif;
+      --gold: #ffcc7b;
+    }
+    body {
+      width: min(1180px, 95vw);
+      margin: auto;
+      padding: 20px 0;
+    }
+    header,
+    nav,
+    aside,
+    footer {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    header {
+      margin-bottom: 18px;
+    }
+    b {
+      font: 800 16px Arial;
+      color: var(--gold);
+      letter-spacing: 4px;
+    }
+    h1 {
+      font-size: 19px;
+      margin: 0 auto 0 9px;
+    }
+    a {
+      color: var(--gold);
+      text-decoration: none;
+    }
+    button {
+      cursor: pointer;
+      font: inherit;
+      border: 1px solid #344857;
+      border-radius: 7px;
+      background: #1a2b39;
+      color: #dbe9f1;
+      padding: 9px 13px;
+    }
+    nav button {
+      flex: 1;
+      white-space: nowrap;
+    }
+    button[aria-pressed="true"] {
+      background: var(--gold);
+      color: #142838;
+      font-weight: 660;
+      border-color: transparent;
+    }
+    button:hover {
+      border-color: var(--gold);
+    }
+    figure {
+      margin: 12px 0;
+      position: relative;
+      background: #131f28;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    figure img {
+      display: block;
+      width: 100%;
+      height: min(58vh, 56vw);
+      object-fit: contain;
+    }
+    figcaption {
+      position: absolute;
+      left: 12px;
+      bottom: 10px;
+      background: #06131dd9;
+      padding: 7px 15px;
+      border-radius: 5px;
+      font-size: 14px;
+    }
+    footer {
+      line-height: 1.7;
+      color: #abc0ce;
+      font-size: 13px;
+      margin-top: 14px;
+    }
+    footer a {
+      margin-left: auto;
+    }
+    aside {
+      margin-top: 15px;
+    }
+    aside span {
+      color: #adc0ce;
+    }
+    aside strong {
+      color: var(--gold);
+      font-size: 17px;
+    }
+    small {
+      margin-left: auto;
+      letter-spacing: 1px;
+    }
+    @media (max-width: 690px) {
+      :root {
+        font-size: 12px;
+      }
+      nav {
+        gap: 4px;
+      }
+      button {
+        padding: 7px;
+      }
+      h1 {
+        font-size: 15px;
+      }
+      b {
+        font-size: 13px;
+        letter-spacing: 1px;
+      }
+      figcaption {
+        font-size: 10px;
+        padding: 4px 8px;
+        left: 5px;
+        bottom: 5px;
+      }
+      small {
+        display: none;
+      }
+      nav button {
+        min-width: 20%;
+      }
+    }
+  </style>
+  <header>
+    <b>SKYPORT</b>
+    <h1>机队观察</h1>
+    <a href="../Skyport.html">开始飞行 ↗</a>
+  </header>
+  <nav id="models" aria-label="机型"></nav>
+  <figure>
+    <img alt="" />
+    <figcaption></figcaption>
+  </figure>
+  <nav id="angles" aria-label="观察部位"></nav>
+  <aside><strong></strong><span></span><small></small></aside>
+  <footer>
+    五款客机均为游戏实机截图。按左右方向键换机型，上下方向键换部位。在游戏里按 Z
+    可以自由环视。<a href="landmarks.html">地标图集 ↗</a
+    ><a href="regional.html">航线图集 ↗</a>
+  </footer>
+  <script>
+    const models = [
+      ["A320neo", "空客", "LEAP-1A", 18],
+      ["737-800", "波音", "CFM56-7B", 24],
+      ["787-9", "波音", "GEnx-1B", 18],
+      ["A350-900", "空客", "Trent XWB", 22],
+      ["A380-800", "空客", "Trent 900", 24],
+    ];
+    const parts = [
+      "机头",
+      "风挡",
+      "发动机",
+      "短舱",
+      "前起落架",
+      "舱门",
+      "机翼",
+      "全机",
+    ];
+    const $ = (q) => document.querySelector(q);
+    let model = 0,
+      part = 2;
+    function show(m, p) {
+      model = (m + models.length) % models.length;
+      part = (p + parts.length) % parts.length;
+      const [code, brand, engine, n] = models[model];
+      $("img").src = "fleet-" + model + "-" + part + ".jpg";
+      $("img").alt = brand + code + " " + parts[part];
+      $("figcaption").textContent = $("img").alt;
+      $("strong").textContent = engine;
+      $("aside span").textContent =
+        "本机发动机外观参考，单台风扇 " + n + " 片叶片";
+      $("small").textContent =
+        String(model * 8 + part + 1).padStart(2, "0") + " / 40";
+      for (const [id, cur] of [
+        ["models", model],
+        ["angles", part],
+      ]) {
+        Array.from($("#" + id).children).forEach((b, i) =>
+          b.setAttribute("aria-pressed", String(i === cur)),
+        );
+      }
+    }
+    for (const [id, items] of [
+      ["models", models.map((m) => m[0])],
+      ["angles", parts],
+    ]) {
+      items.forEach((item, i) => {
+        const b = document.createElement("button");
+        b.textContent = item;
+        b.onclick = () => (id === "models" ? show(i, part) : show(model, i));
+        $("#" + id).append(b);
+      });
+    }
+    document.onkeydown = (e) => {
+      if (!e.key.startsWith("Arrow")) return;
+      e.preventDefault();
+      show(
+        model + Number(e.key === "ArrowRight") - Number(e.key === "ArrowLeft"),
+        part + Number(e.key === "ArrowDown") - Number(e.key === "ArrowUp"),
+      );
+    };
+    show(0, 2);
+  </script>
+</html>

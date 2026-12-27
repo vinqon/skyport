@@ -14,7 +14,11 @@ import KTVL from "../data/field-KTVL.bin";
 import KTRK from "../data/field-KTRK.bin";
 import KMHR from "../data/field-KMHR.bin";
 import KRNO from "../data/field-KRNO.bin";
+import KMER from "../data/field-KMER.bin";
+import KFAT from "../data/field-KFAT.bin";
 const tiles = {
+  KFAT,
+  KMER,
   KTVL,
   KTRK,
   KMHR,
