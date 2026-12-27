@@ -12,20 +12,20 @@ export function groundGuide(scene) {
     for (let s = 0; s < route.join; s += 4) {
       const [x, z] = route.at(s),
         [X, Z] = route.at(s + 4);
-      for (let off of [-1, 0, 1]) {
+      for (const off of [-1, 1]) {
         const h = Math.atan2(X - x, Z - z),
           dx = Math.cos(h),
           dz = -Math.sin(h);
-        const w = off ? 0.17 : 25;
+        const w = 0.17;
         const strip = box(
           g,
-          off ? 0xe7b338 : 0x797d7e,
+          0xe7b338,
           (x + X) * 0.5 + off * 11.65 * dx,
-          off ? 3.078 : 3.051,
+          3.078,
           (z + Z) * 0.5 + off * 11.65 * dz,
           w,
           0.008,
-          off ? 4.12 : 5.8,
+          4.12,
         );
         strip.rotation.y = h;
       }
@@ -86,7 +86,11 @@ export function taxiMap(
     y = expanded ? h / 2 : h - r - 23;
   c.save();
   c.translate(x, y);
-  const scale = expanded ? r / 1990 : r / (n.phase === "C" ? 338 : 197);
+  const scale = expanded
+    ? r / 1990
+    : r /
+      ((n.phase === "C" ? 338 : 197) *
+        (instrument ? Math.sqrt(f.systems.range / 20) : 1));
   c.beginPath();
   c.roundRect(-r, -r, r * 2, r * 2, 14);
   c.fillStyle = "#0c1e2bef";

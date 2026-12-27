@@ -1,3 +1,4 @@
+import { systems, powerStep, syncPanel, resetSelection } from "./avionics.js";
 // SI units. +x east, +z south. True heading clockwise from north.
 export const rad = Math.PI / 180,
   kt = 1.943844,
@@ -208,6 +209,8 @@ export function create(a, r, mode = "stand") {
     distance: 0,
     brake: false,
     steering: 0,
+    systems: systems(),
+    simTime: 0,
     taxiAssist: stand,
     checked: false,
     offPavement: 0,
@@ -216,9 +219,12 @@ export function create(a, r, mode = "stand") {
 const move = (a, b, v) => a + clamp(b - a, -v, v);
 export function engage(f, mode) {
   f.autopilot = mode;
+  f.systems.athr = !!mode;
+  if (!mode) resetSelection(f);
   f.alt = f.y;
   f.course = f.h;
   f.target = clamp(f.ias, 1.14 * f.a.ref, 155);
+  if (mode === "hold") syncPanel(f);
 }
 export function approachData(f) {
   const [s, t] = f.r.local(f.x, f.z);
@@ -232,6 +238,8 @@ export function approachData(f) {
 export function step(f, u, dt, env) {
   if (f.crash) return;
   let { a, speed: v, ground } = f;
+  const s = f.systems,
+    engineFactor = powerStep(f, dt);
   const { rho, sound } = air(f.y),
     g = 9.80665 * (6371000 / (6371000 + f.y)) ** 2;
   const gamma = ground ? 0 : Math.atan2(f.vs, Math.max(1, v)),
@@ -259,11 +267,30 @@ export function step(f, u, dt, env) {
   const auto = f.autopilot,
     app = auto === "app",
     ag = approachData(f);
-  f.brake = u.brake || f.park || !!(ground && app);
+  if (!ground || v < 0.7) s.reverse = false;
+  if (u.thrust) s.athr = false;
+  const automaticBrakes =
+    ground && f.landed && s.autobrake && f.throttle < 0.08;
+  f.brake = !!(u.brake || f.park || (ground && app) || automaticBrakes);
+  s.brakeHeat = clamp(
+    s.brakeHeat +
+      dt * ((f.brake && ground ? v * 0.18 : 0) - 0.004 * (s.brakeHeat - 24)),
+    24,
+    900,
+  );
   if (!ground && auto) {
     let desiredVs = clamp((f.alt - f.y) * 0.15, -9, 9),
       desiredH = f.course,
       desiredSpeed = f.target;
+    if (auto === "hold" && s.vs !== null) {
+      const speed = s.vs / 197;
+      if (s.altitude === null) {
+        desiredVs = speed;
+        f.alt = f.y;
+      } else if (Math.sign(speed) === Math.sign(f.alt - f.y))
+        desiredVs = clamp(desiredVs, -Math.abs(speed), Math.abs(speed));
+      else desiredVs = 0;
+    }
     if (app) {
       const above = f.y - f.r.y;
       desiredH =
@@ -296,15 +323,18 @@ export function step(f, u, dt, env) {
       (0.021 + 0.042 * coeff ** 2 + 0.019 * f.gearPos + 0.016 * f.flapPos) *
         scale +
       (g * desiredVs) / Math.max(30, v);
-    f.throttle =
-      app && f.y - f.r.y < 11
-        ? 0
-        : clamp(
-            (needed + (desiredSpeed - f.ias) * 0.44) /
-              ((a.T / a.m) * f.available),
-            0,
-            1,
-          );
+    if (!s.athr && !app && !f.tour)
+      f.throttle = clamp(f.throttle + (u.thrust || 0) * dt * 0.42, 0, 1);
+    else
+      f.throttle =
+        app && f.y - f.r.y < 11
+          ? 0
+          : clamp(
+              (needed + (desiredSpeed - f.ias) * 0.44) /
+                ((a.T / a.m) * f.available),
+              0,
+              1,
+            );
   } else {
     if (ground && app) f.throttle = 0;
     else if (ground && f.taxiAssist) {
@@ -338,7 +368,26 @@ export function step(f, u, dt, env) {
       f.pitch = clamp(f.pitch, 0, v < a.vr * 0.82 ? 0 : 0.24);
     }
   }
+  if (!ground && !auto && s.athr) {
+    const target = (s.speed ?? Math.round(f.ias * kt)) / kt;
+    const trim =
+      (0.021 +
+        0.042 * (g / Math.max(scale, 1)) ** 2 +
+        0.019 * f.gearPos +
+        0.016 * f.flapPos) *
+        scale +
+      g * Math.sin(gamma);
+    f.throttle = clamp(
+      (trim + (target - f.ias) * 0.36) / ((a.T / a.m) * f.available),
+      0,
+      1,
+    );
+  }
   f.power = move(f.power, f.throttle, dt * 0.28);
+  if (f.landed && f.park) {
+    s.autobrake = 0;
+    s.reverse = false;
+  }
   f.gearPos = move(f.gearPos, +f.gear, dt * 0.14);
   f.flapPos = move(f.flapPos, f.flaps, dt * 0.32);
   const alpha = f.pitch - gamma,
@@ -353,15 +402,18 @@ export function step(f, u, dt, env) {
   }
   const cd =
     0.021 +
+    (s.spoilers ? 0.079 : 0) +
     0.042 * cl * cl +
     0.019 * f.gearPos +
     0.016 * f.flapPos +
     Math.max(0, f.mach - a.mmo + 0.06) ** 2 * 2 +
     (f.stall ? 0.28 : 0);
   const thrust =
-    (((u.reverse && ground && v > 1 ? -0.39 : f.power) * a.T) / a.m) *
-    f.available;
-  const lift = cl * scale,
+    ((((u.reverse || s.reverse) && ground && v > 1 ? -0.39 : f.power) * a.T) /
+      a.m) *
+    f.available *
+    engineFactor;
+  const lift = cl * scale * (s.spoilers ? 0.7 : 1),
     drag = cd * scale;
   const acc =
     thrust * Math.cos(f.pitch) -
@@ -375,7 +427,12 @@ export function step(f, u, dt, env) {
   f.load = ground ? 1 : lift / g;
   if (ground) {
     const rough = env.rough?.(f.x, f.z);
-    const friction = (f.brake ? 3.1 : 0.16) + (rough ? 1.1 : 0);
+    const friction =
+      (automaticBrakes && !u.brake && !f.park
+        ? [0, 1.4, 2.25, 3.45][s.autobrake]
+        : f.brake
+          ? 3.1
+          : 0.16) + (rough ? 1.1 : 0);
     f.offPavement = rough ? f.offPavement + v * dt : 0;
     if (f.offPavement > 26 && v > 19) return fail("高速驶离铺装道面");
     if (f.taxiAssist && env.runway) {
@@ -402,6 +459,8 @@ export function step(f, u, dt, env) {
     f.h +=
       ((lift * Math.sin(f.bank)) / Math.max(22, v) + (u.yaw || 0) * 0.035) * dt;
   }
+  if (!f.park) f.h += dt * (s.spoolLeft - s.spoolRight) * f.power * 0.033;
+  if (f.stall) s.athr = false;
   f.over = Math.max(
     0,
     f.over +

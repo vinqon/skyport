@@ -10,7 +10,7 @@ const output = await build({
   },
   bundle: true,
   write: false,
-  loader: { ".png": "dataurl", ".bin": "base64" },
+  loader: { ".jpg": "dataurl", ".png": "dataurl", ".bin": "base64" },
   format: "cjs",
   platform: "node",
   plugins: [

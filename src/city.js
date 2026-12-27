@@ -1,3 +1,4 @@
+import { foliage } from "./city-foliage.js";
 import * as T from "three";
 import { rng } from "./mesh.js";
 import { height, blocked, obstacle } from "./world.js";
@@ -10,6 +11,7 @@ export function buildCity(scene) {
   neighborhoods(scene);
   landmarks(scene);
   bridges(scene);
+  foliage(scene);
   const canopy = new T.InstancedMesh(
     new T.IcosahedronGeometry(1, 0),
     new T.MeshLambertMaterial(),

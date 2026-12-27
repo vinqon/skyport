@@ -387,6 +387,62 @@
           padding: 0;
         }
       }
+
+      #stations {
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        bottom: 12px;
+        display: flex;
+        align-items: center;
+        gap: 3px;
+        padding: 4px;
+        background: #0c1926ed;
+        border-radius: 11px;
+        border: 1px solid #d7e6ff35;
+      }
+      #stations button {
+        height: 29px;
+        padding: 0 11px;
+        color: #cfdeeb;
+        background: none;
+        border: 0;
+        font-size: 12px;
+        box-shadow: none;
+        backdrop-filter: none;
+      }
+      #stations button:hover {
+        background: #263e51;
+      }
+      #stations button[aria-pressed="true"] {
+        background: #384e61;
+        color: #ffc961;
+      }
+      #tip {
+        position: fixed;
+        z-index: 7;
+        pointer-events: none;
+        padding: 8px 12px;
+        border-radius: 7px;
+        background: #091521f5;
+        color: #ffda96;
+        font-size: 13px;
+        line-height: 20px;
+        box-shadow: 0 4px 20px #03081035;
+        border: 1px solid #f5c8875c;
+      }
+      #game {
+        touch-action: none;
+      }
+      body.focused #flight,
+      body.focused #brand,
+      body.focused #layer header {
+        display: none;
+      }
+      body.focused #toast {
+        top: 3%;
+        background: #0b1b2ef5;
+      }
     </style>
   </head>
   <body>
@@ -436,6 +492,14 @@
           </button>
         </div>
       </header>
+      <div id="tip" hidden></div>
+      <nav id="stations" hidden>
+        <button data-preset="0">1　前视</button
+        ><button data-preset="1">9　仪表</button>
+        <button data-preset="2">0　顶板</button
+        ><button data-preset="3">−　油门台</button
+        ><button data-preset="4">=　驾驶杆</button>
+      </nav>
       <div id="flight" class="chip" hidden></div>
       <div id="toast" class="glass" hidden></div>
       <button class="gold" id="near" hidden></button>

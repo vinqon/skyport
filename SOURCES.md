@@ -25,3 +25,9 @@
 
 - src/airportSurvey.js 内的滑行道边界、等待线和廊桥来自同一旧金山 OpenStreetMap 切片的简化数据。机场塔台参考[旧金山机场资料](https://www.flysfo.com/pt-pt/node/15364)，地面标记参考[美国联邦航空管理局资料](https://www.faa.gov/AIR_TRAFFIC/PUBLICATIONS/atpubs/aim_html/chap2_section_3.html)。地勤设备位置、机位连接道、滑行道宽度和建筑外立面由游戏估算。
 - 圣何塞数据和地标来源见 [CITY.md](CITY.md)。同样适用 OpenStreetMap 署名与开放数据库许可。
+
+## 本轮影像与机场细节
+
+- [美国国家地图航空影像](https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer)来自美国地质调查局和美国农业部。各区域范围、署名、采样尺度和地形处理见 [CITY.md](CITY.md)。
+- [美国联邦航空管理局进近指示灯说明](https://www.faa.gov/about/office_org/headquarters_offices/ato/service_units/techops/navservices/lsg/papi)用于参考红白灯的含义。游戏中三个练习入口的灯位及切换角度均为估计值。
+- 机场道路、停车区域和轨道沿用旧金山 OpenStreetMap 切片。地表污迹、线路磨损、窗面反光与交通工具的分布由程序模拟。

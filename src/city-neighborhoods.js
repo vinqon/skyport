@@ -1,5 +1,6 @@
 import * as T from "three";
 import { unzlibSync } from "fflate";
+import { cityShadow, shadowSheet } from "./city-light.js";
 import packed from "../data/city.bin";
 import { height, obstacle } from "./world.js";
 import { rng } from "./mesh.js";
@@ -9,8 +10,11 @@ import { rng } from "./mesh.js";
 function facadeMaterial() {
   const mat = new T.MeshLambertMaterial();
   mat.onBeforeCompile = (shader) => {
+    const varyings =
+      "varying vec4 facade; varying vec2 roof; varying vec4 pointStyle;\n";
+    shader.uniforms.shadeAtlas = { value: shadowSheet() };
     shader.vertexShader =
-      "varying vec4 facade; varying vec2 roof;\n" +
+      varyings +
       shader.vertexShader.replace(
         "#include <begin_vertex>",
         `
@@ -19,40 +23,60 @@ function facadeMaterial() {
    bool side=abs(normal.x)>.5;
    facade=vec4((side ? position.z*extent.z : position.x*extent.x), (0.5-position.y)*extent.y,normal.y,extent.y-7.);
    roof=position.xz;
+   float id=fract(sin(dot(floor(instanceMatrix[3].xz),vec2(7.19,2.02)))*141.91);
+   pointStyle=vec4((instanceMatrix*vec4(position,1.)).xyz,id);
    vec2 delta=instanceMatrix[3].xz-cameraPosition.xz;
    transformed.y-=dot(delta,delta)/12742000./extent.y;
   `,
       );
     shader.fragmentShader =
-      "varying vec4 facade; varying vec2 roof;\n" +
+      varyings +
+      cityShadow +
       shader.fragmentShader.replace(
         "#include <color_fragment>",
         `
    #include <color_fragment>
-   vec2 uv=facade.xy/vec2(2.85,3.42);
+   float id=pointStyle.w;
+   bool tower=facade.w>45.;
+   float clipHeight=clamp(facade.y/max(facade.w,2.),0.,1.);
+   vec2 uv=facade.xy/vec2((tower?1.62:2.5)+id*1.45,3.+.9*fract(id*59.));
    vec2 f=abs(fract(uv)-.5);
-   vec2 aa=clamp(fwidth(uv)*.5,.002,.36);
-   vec2 pane=1.-smoothstep(vec2(.39,.31)-aa,vec2(.39,.31)+aa,f);
-   float detail=1.-smoothstep(.55,1.8,fwidth(uv.y));
-   float glass=mix(.48,pane.x*pane.y,detail);
-   float vignette=1.-.36*smoothstep(0.,1.,facade.y/max(facade.w,2.));
+   vec2 aa=clamp(fwidth(uv)*.45,.003,.45);
+   float steel=step(.48,id)*smoothstep(26.,75.,facade.w);
+   vec2 win=mix(vec2(.215+id*.13,.24),vec2(.47,.38),steel);
+   vec2 pane=1.-smoothstep(win-aa,win+aa,f);
+   float detail=1.-smoothstep(.43,1.04,max(fwidth(uv.y),fwidth(uv.x)*.44));
+   float glass=mix(.27+.49*steel,pane.x*pane.y,detail);
+   float vis=visibility(pointStyle.xyz);
    vec3 cladding=diffuseColor.rgb;
-   float highrise=smoothstep(40.,130.,facade.w);
-   float sky=pow(clamp(1.-abs(dot(normalize(vNormal),normalize(vViewPosition))),0.,1.),2.);
-   vec3 shade=mix(vec3(.096,.165,.212),vec3(.24,.345,.416),1.-vignette);
-   shade=mix(shade,vec3(.35,.47,.58),sky*highrise);
-   glass=mix(glass,.85*glass+.14,highrise);
-   float trim=1.-smoothstep(.01,.085,abs(fract(uv.y/7.)-.03));
-   cladding*=1.-.15*trim*highrise;
+   vec3 viewRay=normalize(vViewPosition);
+   float sky=pow(clamp(1.-abs(dot(normalize(vNormal),viewRay)),0.,1.),2.);
+   vec3 refl=inverseTransformDirection(reflect(-viewRay,normalize(vNormal)),viewMatrix);
+   vec3 shade=mix(vec3(.034,.067,.1),vec3(.19,.31,.45),.92-.83*clipHeight);
 
+   float suite=fract(sin(dot(floor(uv),vec2(2.91,89.71))+id*9.02)*849.7);
+   float blinds=step(.75,suite)*detail;
+   shade*=1.+detail*(suite-.5)*.44;
+   shade=mix(shade,vec3(.48,.45,.4),blinds*(.23+.24*id));
+   float glint=pow(max(dot(refl,vec3(.69,.62,.36)),0.),88.);
+   float highline=smoothstep(-.33,.04,refl.y);
+   shade=mix(shade,vec3(.4,.59,.73),.24*steel*highline+.24*sky);
+   shade+=glint*.45;
+   float divider=smoothstep(.40,.49,f.y)*detail;
+   float trim=1.-smoothstep(.01,.066,abs(fract(uv.y/(4.+floor(id*7.)))-.03));
+   cladding*=1.-.22*trim*detail-.23*divider;
    if(facade.z>.5){
-     vec3 top=mix(cladding,vec3(.54,.51,.46),.43);
-     float edge=smoothstep(.435,.48,max(abs(roof.x),abs(roof.y)));
-     float hvac=1.-smoothstep(.155,.18,max(abs(roof.x+.15),abs(roof.y-.13)));
-     diffuseColor.rgb=top*(.84+edge*.21-hvac*.21);
+    vec2 tile=abs(fract(roof*(3.+floor(id*5.)))-.5);
+    float hatch=1.-smoothstep(.1,.25,max(tile.x,tile.y));
+    float edge=smoothstep(.451,.48,max(abs(roof.x),abs(roof.y)));
+    float grit=fract(sin(dot(floor(pointStyle.xz*.72),vec2(4.8,2.89)))*68.);
+    vec3 top=mix(diffuseColor.rgb,vec3(.35,.352,.35),.54);
+    if(!tower&&id<.3)top=mix(top,vec3(.26,.165,.11),.4);
+    diffuseColor.rgb=top*(.38+.53*fract(id*71.)+edge*.25+grit*.065*detail-hatch*.12*detail);
    }else{
-     diffuseColor.rgb=mix(cladding,shade,glass*.83)*vignette;
+    diffuseColor.rgb=mix(cladding,shade,glass*.89)*(.94-.37*clipHeight);
    }
+   diffuseColor.rgb*=mix(vec3(.49,.55,.63),vec3(1.),vis);
   `,
       );
   };
@@ -127,17 +151,22 @@ export function neighborhoods(scene) {
     const setback = high ? Math.min(14, h * 0.055) : 0;
     t.rows.push([x, y, z, w, d, h - setback, angle]);
     if (high) {
+      // Roof plant and service cores of different sizes, grouped to leave a
+      // continuous path around each perimeter for roof access.
+      const sourceColour = r() > 0.5 ? 0x685e58 : 0x879298;
+      const size = 0.27 + r() * 0.48;
+
       details.push([
         x,
         y + h - setback * 0.55,
         z,
-        w * (0.4 + r() * 0.4),
+        w * size,
         setback * 0.9,
-        d * (0.32 + r() * 0.45),
+        d * (0.26 + r() * 0.45),
         angle,
-        0x8f928e,
+        sourceColour,
       ]);
-      const acW = Math.max(1.4, w * 0.13),
+      const acW = Math.max(1.4, w * Math.min(0.14, size * 0.28)),
         acD = Math.max(1.4, d * 0.12);
       for (let k of [-1, 0, 1])
         details.push([
@@ -150,6 +179,21 @@ export function neighborhoods(scene) {
           angle,
           k ? 0xb5b3ad : 0x656a70,
         ]);
+      if (w > 25 && d > 20 && size < 0.6) {
+        for (let side of [-1, 1]) {
+          const nx = side * w * 0.359;
+          details.push([
+            x + Math.cos(angle) * nx,
+            y + h - setback * 0.79,
+            z + Math.sin(angle) * nx,
+            w * 0.088,
+            setback * 0.42,
+            d * (0.23 + r() * 0.31),
+            angle,
+            r() > 0.6 ? 0x8a8980 : 0x4b5358,
+          ]);
+        }
+      }
       if (h > 110 && r() > 0.55)
         details.push([x, y + h - 3, z, 0.7, 6, 0.7, 0, 0x778188]);
     }

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skyport · 实机对比</title>
+<style>
+:root{--split:38%;color-scheme:dark;font:15px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#f0f4f7;background:#0c151c}
+body{margin:0} main{width:min(1150px,94vw);margin:26px auto}
+header,nav,.legend{display:flex;align-items:center;justify-content:space-between}header{margin-bottom:20px}
+a{color:#ffc572;text-decoration:none}strong{font:800 15px Arial;letter-spacing:4px;color:#ffc572;margin-right:14px}
+h1{font-size:20px;margin:0}
+nav{gap:6px;justify-content:flex-start;flex-wrap:wrap;margin-bottom:10px}
+button{cursor:pointer;background:#182735;color:#d5e3ec;border:1px solid #354856;border-radius:6px;padding:9px 15px}button[aria-pressed=true]{background:#ffcd84;color:#151c20;border-color:#ffc572}
+figure{margin:0;aspect-ratio:1440/880;position:relative;overflow:hidden;border:1px solid #465969;border-radius:10px;background:#233749}
+img{width:100%;height:100%;position:absolute;object-fit:cover;inset:0}#old{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+#bar{position:absolute;top:0;left:var(--split);height:100%;border-left:2px solid white;filter:drop-shadow(0 0 4px #11233588)}
+#bar:after{content:"‹   ›";white-space:pre;position:absolute;top:50%;transform:translate(-52%,-50%);text-align:center;font:700 20px/39px Arial;width:39px;border-radius:50%;color:#122538;background:white}
+input{opacity:0;position:absolute;inset:0;margin:0;width:100%;height:100%;cursor:ew-resize;touch-action:none}
+figure:focus-within{outline:2px solid #ffcd84}.legend{position:absolute;inset:auto 14px 14px;pointer-events:none}
+span{background:#07131cda;padding:5px 12px;border-radius:5px;font-size:12px;letter-spacing:1px}p{color:#aec3d1;font-size:14px;line-height:1.65}
+@media(max-width:620px){h1{font-size:15px}strong{font-size:12px;letter-spacing:2px}button{padding:6px 9px}.legend{bottom:8px}}
+</style></head>
+<body><main>
+<header><h1><strong>SKYPORT</strong>实机画面对比</h1><a href="../Skyport.html">打开游戏 ↗</a></header>
+<nav></nav>
+<figure>
+<img id="current" alt="本轮新版画面"><img id="old" alt="上一版画面">
+<div class="legend"><span>上一版</span><span>当前版</span></div><div id="bar"></div>
+<input type="range" value="38" aria-label="左右拖动对比画面"></figure>
+<p id="notes"></p><p>拖动白线，或按左右方向键查看差异。两侧都来自本地游戏实际运行截图，飞行中的机位和取景有少许差别。</p></main>
+<script>
+const scenes=[
+ ['bay','旧金山市区','加入航空影像，沿街区补上路缘、过街线和建筑投影。'],
+ ['bridge','金门大桥','检查桥下倒影、海岸植被、远山与地表影像。'],
+ ['apron','北停机坪','对比发动机、驾驶舱风挡、登机口、机坪接缝和地面磨损。'],
+ ['cockpit','驾驶舱','仪表、旋钮、开关与手柄可以直接操作。截图中的底部按钮可在游戏里切换面板。'],
+ ['lineup','跑道起飞','两次测试均从机位滑出，在等待线前停稳，进入 28R 并对正。'],
+ ['sj','圣何塞','对比南湾路网、街区阴影和周边山地。']
+]
+const nav=document.querySelector('nav'),slider=document.querySelector('input')
+for(const [key,label,note] of scenes){
+ const btn=document.createElement('button');btn.textContent=label;nav.append(btn)
+ btn.onclick=()=>{
+  for(const node of nav.children)node.setAttribute('aria-pressed',String(node===btn))
+  document.querySelector('#old').src='prior-'+key+'.jpg'
+  document.querySelector('#current').src=key+'.jpg'
+  document.querySelector('#notes').textContent=note
+ }
+}
+slider.oninput=()=>document.documentElement.style.setProperty('--split',slider.value+'%')
+nav.firstChild.click()
+</script></body></html>

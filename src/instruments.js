@@ -1,4 +1,11 @@
-import { kt, ft, rad, air } from "./flight.js";
+import {
+  setting,
+  pressureAltitude,
+  clockText,
+  electrical,
+} from "./avionics.js";
+import { dialList, autopilotKeys, switches, switchState } from "./panels.js";
+import { kt, rad, air } from "./flight.js";
 export const heading = (h) =>
   String(((Math.round(h / rad) % 360) + 360) % 360).padStart(3, "0");
 const lime = "#70f4b2",
@@ -97,46 +104,82 @@ export function cockpit(c, W, H, f) {
     "#0e141c",
   );
   rect(197, 3, 1210, 76, color, 8, "#11191f");
-  const hdg = heading(f.h);
+  const hdg = heading(f.h),
+    s = f.systems,
+    lit = s.backlight && s.bus;
+  const label = lit ? "#ffe4b4" : "#d0d8db";
+  const selected = ["speed", "heading", "altitude", "vs"];
   for (let i = 0; i < 4; i++) {
-    let x = 512 + i * 159;
-    txt(["SPD • MACH", "HDG • TRK", "ALTITUDE", "V/S   FPA"][i], x, 17, 10);
-    rect(x - 42, 20, 84, 25, "#111519", 3);
-    txt(
-      [
-        Math.round(f.ias * kt),
-        hdg,
-        Math.round((f.y * ft) / 10) * 10,
-        Math.round((f.vs * 197) / 10) * 10,
-      ][i],
-      x,
-      40,
-      20,
-      amber,
-    );
-  }
-  for (const x of [240, 305, 380, 1125, 1212, 1328]) {
-    txt(x < 400 ? "RANGE" : "BARO", x, 18, 10);
-    for (let i = -5; i <= 5; i++)
-      line(
-        x + Math.sin(i * 0.4) * 22,
-        48 - Math.cos(i * 0.4) * 22,
-        x + Math.sin(i * 0.4) * 25,
-        48 - Math.cos(i * 0.4) * 25,
-        white,
-        1.1,
+    const x = 512 + i * 159,
+      id = selected[i];
+    txt(["SPD • KT", "HDG • T", "ALT • FT", "V/S • FPM"][i], x, 17, 11, label);
+    rect(x - 46, 20, 92, 25, "#0a1118", 3, "#1e2830");
+    if (s.bus)
+      txt(
+        id === "heading"
+          ? String(setting(f, id)).padStart(3, "0")
+          : id === "vs" && s.vs === null
+            ? "-----"
+            : setting(f, id),
+        x,
+        40,
+        20,
+        amber,
       );
   }
-  for (const [x, label, on] of [
-    [438, "A/THR", f.autopilot],
-    [748, "AP 1", f.autopilot],
-    [1074, "APPR", f.autopilot === "app"],
-    [1269, "FD", true],
-  ]) {
-    rect(x - 19, 25, 38, 38, "#1a222b", 4, "#111");
-    rect(x - 13, 31, 26, 5, on ? lime : "#3e4549");
-    txt(label, x, 54, 10);
+  for (const [id, name, x, y] of dialList) {
+    if (selected.includes(id)) continue;
+    txt(name, x, 18, 11, label);
+    for (let i = -5; i <= 5; i++)
+      line(
+        x + Math.sin(i * 0.4) * 21,
+        y - Math.cos(i * 0.4) * 21,
+        x + Math.sin(i * 0.4) * 25,
+        y - Math.cos(i * 0.4) * 25,
+        label,
+        1.4,
+      );
+    if (s.bus) txt(setting(f, id), x, 77, 11, cyan);
   }
+  for (const [id, name, x] of autopilotKeys) {
+    rect(x - 21, 23, 42, 42, "#111d28", 4, "#0c1119");
+    rect(x - 19, 24, 38, 36, grad(24, 60, "#45515d", "#19252f"), 4);
+    rect(
+      x - 13,
+      30,
+      26,
+      5,
+      s.bus && (setting(f, id) || s.busTest) ? lime : "#222f38",
+    );
+    txt(name, x, 52, 10, label);
+  }
+  for (const [id, name, x, y] of switches) {
+    const status = switchState(f, id),
+      lit = s.bus && (s.busTest || (status !== "OFF" && status !== "UP"));
+    rect(x - 52, y - 28, 104, 57, "#182630", 6, "#536371");
+    rect(
+      x - 48,
+      y - 25,
+      96,
+      46,
+      grad(y - 25, y + 22, "#506273", "#243240"),
+      5,
+      "#0d1720",
+    );
+    txt(name, x, y - 7, 13, label);
+    rect(x - 37, y - 2, 74, 20, "#0c151e", 3);
+    txt(
+      status,
+      x,
+      y + 13,
+      13,
+      lit ? (status === "TRANSIT" ? amber : lime) : "#86939e",
+    );
+  }
+  txt(f.a.brand, 122, 70, 14, label);
+  txt(f.a.name, 122, 89, 14, white);
+  txt("EFIS", 1473, 70, 14, label);
+  txt("CONTROL", 1473, 89, 11, white);
   for (const x of [209, 1393])
     for (const y of [14, 68]) {
       circle(x, y, 5, "#202a32");
@@ -158,6 +201,10 @@ export function cockpit(c, W, H, f) {
   screen(564, 279);
   screen(893, 252);
   screen(1196, 180);
+  if (!s.bus) {
+    c.restore();
+    return;
+  }
   c.save();
   c.translate(375, 221);
   c.beginPath();
@@ -204,11 +251,31 @@ export function cockpit(c, W, H, f) {
       ink,
       amber,
     );
+  if (s.fd) {
+    const targetBank = Math.max(
+      -0.5,
+      Math.min(0.5, Math.sin(setting(f, "heading") * rad - f.h) * 1.6),
+    );
+    const targetPitch = f.ground
+      ? 0
+      : Math.max(
+          -0.18,
+          Math.min(
+            0.18,
+            (setting(f, "altitude") - pressureAltitude(f)) * 0.0001,
+          ),
+        ) +
+        rad * 3;
+    const x = Math.max(-66, Math.min(66, (targetBank - f.bank) * 110)),
+      y = Math.max(-62, Math.min(62, (f.pitch - targetPitch) * 180));
+    line(x, -45, x, 45, lime, 2.3);
+    line(-55, y, 55, y, lime, 2.3);
+  }
   rect(-3, -3, 6, 6, amber);
   c.restore();
   for (let i of [-1, 1]) {
     const x = i === 1 ? 489 : 257,
-      v = i === 1 ? f.y * ft : f.ias * kt,
+      v = i === 1 ? pressureAltitude(f) : f.ias * kt,
       d = i === 1 ? 100 : 10;
     rect(x - 26, 134, 52, 174, "#2e3946");
     for (let j = -3; j <= 3; j++) {
@@ -223,7 +290,8 @@ export function cockpit(c, W, H, f) {
   }
   txt(
     f.autopilot
-      ? "SPEED   " + (f.autopilot === "app" ? "G/S   LOC" : "ALT   HDG")
+      ? (s.athr ? "SPD  " : "MAN  ") +
+          (f.autopilot === "app" ? "G/S   LOC" : "ALT   HDG")
       : "MAN     " + (f.ground ? "GROUND" : "FLIGHT"),
     375,
     124,
@@ -231,9 +299,19 @@ export function cockpit(c, W, H, f) {
     lime,
   );
   txt("M " + f.mach.toFixed(3), 264, 326, 13, cyan);
-  txt("QNH 1013", 479, 326, 13, cyan);
+  txt("QNH " + s.baro, 479, 326, 13, cyan);
+  txt(s.athr ? "A/THR" : "MAN THR", 262, 353, 12, s.athr ? lime : cyan);
+  txt(Math.round(f.vs * 197) + " FPM", 469, 353, 12, cyan);
+  txt(s.fd ? "FD" : "", 375, 353, 12, lime);
   c.save();
-  c.translate(703, 276);
+  c.beginPath();
+  c.rect(564, 103, 280, 264);
+  c.clip();
+  c.translate(703, s.ndMode ? 235 : 276);
+  const scale = s.ndMode ? 0.74 : 1;
+  c.scale(scale, scale);
+  if (s.ndMode)
+    for (let r of [40, 85, 126]) circle(0, 0, r, "#00000000", "#557080");
   for (let r of [40, 85, 126]) {
     c.beginPath();
     c.arc(0, 0, r, Math.PI, Math.PI * 2);
@@ -257,12 +335,16 @@ export function cockpit(c, W, H, f) {
   }
   c.save();
   c.rotate(aim);
-  line(0, 0, 0, -116, magenta, 2.5);
+  const dest = Math.min(
+    116,
+    (Math.hypot(f.x - f.r.x, f.z - f.r.z) / (s.range * 1852)) * 116,
+  );
+  line(0, 0, 0, -dest, magenta, 2.5);
   poly(
     [
-      [0, -119],
-      [-6, -109],
-      [6, -109],
+      [0, -dest - 3],
+      [-6, -dest + 6],
+      [6, -dest + 6],
     ],
     magenta,
   );
@@ -271,67 +353,143 @@ export function cockpit(c, W, H, f) {
   line(-16, -4, 16, -4, amber, 4);
   line(-6, 10, 6, 10, amber, 3);
   c.restore();
+  txt(setting(f, "ndMode") + "   " + s.range + " NM", 703, 350, 14, cyan);
   txt("GS " + Math.round(f.speed * kt), 571, 123, 14, lime, "left");
   txt(f.r.code + " " + f.r.id, 838, 123, 14, magenta, "right");
   txt(hdg + "° T", 704, 125, 17, amber);
   txt(
     (Math.hypot(f.x - f.r.x, f.z - f.r.z) / 1852).toFixed(1) + " NM",
     704,
-    319,
+    329,
     16,
     cyan,
   );
-  const engines = f.a.i === 4 ? 4 : 2;
-  for (let i = 0; i < engines; i++) {
-    const x = 902 + ((i + 0.5) * 234) / engines;
-    for (let j = 0; j < 2; j++) {
-      const y = 159 + j * 77,
-        r = engines === 4 ? 23 : 32,
-        v = j ? 0.37 + f.power * 0.51 : 0.2 + f.power * 0.78;
-      c.beginPath();
-      c.arc(x, y, r, Math.PI, Math.PI * 2.14);
-      c.strokeStyle = white;
-      c.lineWidth = 2;
-      c.stroke();
-      line(
-        x,
-        y,
-        x - r * Math.cos(v * Math.PI),
-        y - r * Math.sin(v * Math.PI),
-        lime,
-        3,
-      );
-      txt(j ? Math.round(v * 921) : (v * 100).toFixed(1), x, y + 19, 15, lime);
+  if (s.enginePage === 0) {
+    const engines = f.a.i === 4 ? 4 : 2;
+    for (let i = 0; i < engines; i++) {
+      const x = 902 + ((i + 0.5) * 234) / engines;
+      for (let j = 0; j < 2; j++) {
+        const y = 159 + j * 77,
+          r = engines === 4 ? 23 : 32,
+          v =
+            (i < engines / 2 ? s.spoolLeft : s.spoolRight) *
+            (j ? 0.37 + f.power * 0.51 : 0.2 + f.power * 0.78);
+        c.beginPath();
+        c.arc(x, y, r, Math.PI, Math.PI * 2.14);
+        c.strokeStyle = white;
+        c.lineWidth = 2;
+        c.stroke();
+        line(
+          x,
+          y,
+          x - r * Math.cos(v * Math.PI),
+          y - r * Math.sin(v * Math.PI),
+          lime,
+          3,
+        );
+        txt(
+          j ? Math.round(v * 921) : (v * 100).toFixed(1),
+          x,
+          y + 19,
+          15,
+          lime,
+        );
+      }
     }
-  }
-  txt("N1 %", 1018, 118, 12, cyan);
-  txt("EGT °C", 1018, 200, 12, cyan);
-  txt(f.a.name + "   " + Math.round(f.a.m / 1000) + " T", 1018, 285, 16, white);
-  txt(
-    "FLAPS  " + f.flaps + "    " + (f.gear ? "GEAR DN" : "GEAR UP"),
-    1018,
-    313,
-    14,
-    lime,
-  );
-  txt(
-    f.park ? "PARK BRK" : f.brake ? "BRAKE" : "STANDBY",
-    1285,
-    129,
-    14,
-    f.brake ? amber : white,
-  );
-  circle(1285, 207, 59, "#141d28", "#5d6870");
-  txt(Math.round(f.ias * kt) + " KT", 1285, 203, 18, lime);
-  txt(Math.round(f.y * ft) + " FT", 1285, 230, 17);
-  txt("SAT " + Math.round(air(f.y).temp - 273.15) + " °C", 1285, 294, 15, cyan);
-  for (let i = 0; i < 3; i++)
-    rect(
-      1233 + i * 42,
-      309,
-      27,
-      11,
-      f.gearPos > 0.98 ? lime : f.gearPos > 0 ? amber : ink,
+    txt("N1 %", 1018, 118, 12, cyan);
+    txt("EGT °C", 1018, 200, 12, cyan);
+    txt(
+      f.a.name + "   " + Math.round(f.a.m / 1000) + " T",
+      1018,
+      285,
+      16,
+      white,
     );
+    txt(
+      "FLAPS  " + f.flaps + "    " + (f.gear ? "GEAR DN" : "GEAR UP"),
+      1018,
+      313,
+      14,
+      lime,
+    );
+    txt("ENG    1 / 3", 1018, 352, 13, cyan);
+  } else {
+    const rows =
+      s.enginePage === 1
+        ? [
+            ["BUS", electrical(s) ? "GEN" : "BAT"],
+            ["BAT", Math.round(s.charge * 100) + "%"],
+            ["GEN L", s.genLeft && s.spoolLeft > 0.82 ? "ON" : "OFF"],
+            ["GEN R", s.genRight && s.spoolRight > 0.82 ? "ON" : "OFF"],
+            ["ENG L", switchState(f, "engineLeft")],
+            ["ENG R", switchState(f, "engineRight")],
+          ]
+        : [
+            ["GEAR", switchState(f, "gear")],
+            ["FLAPS", f.flapPos.toFixed(1)],
+            ["SPLR", s.spoilers ? "EXT" : "RET"],
+            ["STEER", Math.round(f.steering * 100) + "%"],
+            ["LOAD", f.load.toFixed(2) + " G"],
+            ["AOA", ((f.alpha || 0) / rad).toFixed(1) + "°"],
+          ];
+    txt(
+      s.enginePage === 1 ? "ELEC   2 / 3" : "F/CTL   3 / 3",
+      1018,
+      134,
+      16,
+      cyan,
+    );
+    rows.forEach(([name, val], i) => {
+      txt(name, 910, 171 + i * 33, 15, white, "left");
+      txt(val, 1125, 171 + i * 33, 17, lime, "right");
+    });
+  }
+  if (!s.standbyPage) {
+    txt(
+      f.park ? "PARK BRK" : f.brake ? "BRAKE" : "STANDBY",
+      1285,
+      129,
+      14,
+      f.brake ? amber : white,
+    );
+    circle(1285, 207, 59, "#141d28", "#5d6870");
+    txt(Math.round(f.ias * kt) + " KT", 1285, 203, 18, lime);
+    txt(pressureAltitude(f) + " FT", 1285, 230, 17);
+    txt(
+      "SAT " + Math.round(air(f.y).temp - 273.15) + " °C",
+      1285,
+      294,
+      15,
+      cyan,
+    );
+    for (let i = 0; i < 3; i++)
+      rect(
+        1233 + i * 42,
+        309,
+        27,
+        11,
+        f.gearPos > 0.98 ? lime : f.gearPos > 0 ? amber : ink,
+      );
+  } else if (s.standbyPage === 1) {
+    txt("CHRONO", 1285, 141, 15, cyan);
+    txt(clockText(s.chrono), 1285, 214, 33, lime);
+    txt(s.running ? "RUN" : "STOP", 1285, 262, 17, white);
+    txt("FLIGHT " + clockText(f.airtime), 1285, 324, 14, cyan);
+  } else {
+    txt("WHEEL BRK", 1285, 141, 15, cyan);
+    txt(
+      Math.round(s.brakeHeat) + " °C",
+      1285,
+      201,
+      26,
+      s.brakeHeat > 300 ? amber : lime,
+    );
+    txt("AUTO " + setting(f, "autobrake"), 1285, 249, 15, white);
+    txt(f.park ? "PARK" : f.brake ? "BRAKE" : "RELEASE", 1285, 311, 16, cyan);
+  }
+  if (s.brightness < 1)
+    rect(215, 102, 1173, 268, "rgba(0,0,0," + (1 - s.brightness) + ")");
+  if (s.busTest)
+    for (let x of [255, 577, 930, 1210]) rect(x, 151, 142, 21, lime);
   c.restore();
 }

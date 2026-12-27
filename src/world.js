@@ -1,3 +1,4 @@
+import { atmosphere, reflections } from "./daylight.js";
 import * as T from "three";
 import { unzlibSync } from "fflate";
 import { clamp, runways, fleet } from "./flight.js";
@@ -8,6 +9,8 @@ import cityCore from "../data/city-core.png";
 import sjRoads from "../data/city-sj.png";
 import roads from "../data/streets.png";
 import close from "../data/terrain10.bin";
+import relief from "../data/city-relief.bin";
+import { aerialLayers, terrainSurface } from "./city-surface.js";
 import far from "../data/terrain7.bin";
 export const strips = runways(data.runways),
   destinations = [strips[8], strips[4], strips[16]];
@@ -17,7 +20,8 @@ const decode = (s) =>
     unzlibSync(Uint8Array.from(atob(s), (c) => c.charCodeAt(0))).buffer,
   );
 const local = decode(close),
-  region = decode(far);
+  region = decode(far),
+  hills = decode(relief);
 function inside(x, z, pts) {
   let yes = false;
   for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
@@ -82,30 +86,59 @@ for (let j = 688; j < 765; j++)
   for (let i = 880; i < 932; i++) {
     if (runway((i - 800) * 125, (j - 800) * 125, 260)) local[i + j * 1601] = 6;
   }
-function sample(d, x, z) {
-  x += 800;
-  z += 800;
+// Fine central terrain follows the same metric grid as the 125 m outer mesh.
+// Flatten runways and shoulders before uploading the same heights to the GPU.
+const fineSize = 1281;
+for (let j = 0; j < fineSize; j++) {
+  const z = j * 31.25 - 31000;
+  if (z < -13000 || z > 2200) continue;
+  const low = z < -3500 ? 11000 : -2900,
+    high = z < -3500 ? 15900 : 2150;
+  for (
+    let i = Math.floor((low + 18000) / 31.25);
+    i <= (high + 18000) / 31.25;
+    i++
+  ) {
+    const x = i * 31.25 - 18000;
+    const field = z > -2350 && x < 1900 && inside(x, z, data.boundary);
+    const r = runway(x, z, 115);
+    if (field || r) hills[i + j * fineSize] = (r?.y || 3) * 2;
+  }
+}
+function sample(d, x, z, n = 1601) {
+  x += (n - 1) / 2;
+  z += (n - 1) / 2;
   const i = Math.floor(x),
     j = Math.floor(z),
-    n = j * 1601 + i;
+    k = j * n + i;
   x -= i;
   z -= j;
   return (
-    ((d[n] * (1 - x) + d[n + 1] * x) * (1 - z) +
-      (d[n + 1601] * (1 - x) + d[n + 1602] * x) * z) *
+    ((d[k] * (1 - x) + d[k + 1] * x) * (1 - z) +
+      (d[k + n] * (1 - x) + d[k + n + 1] * x) * z) *
     0.5
   );
 }
 export function height(x, z) {
-  const v = Math.max(Math.abs(x), Math.abs(z));
-  if (v > 799000) return 0;
-  if (v < 94000) return Math.max(0, sample(local, x / 125, z / 125));
-  const t = clamp((v - 94000) / 5000, 0, 1);
-  return Math.max(
-    0,
-    sample(region, x / 1000, z / 1000) * t +
-      (1 - t) * (t < 1 ? sample(local, x / 125, z / 125) : 0),
-  );
+  const r = Math.max(Math.abs(x), Math.abs(z));
+  if (r > 799000) return 0;
+  if (r > 99000) return Math.max(0, sample(region, x / 1000, z / 1000));
+  const t = clamp((r - 94000) / 5000, 0, 1);
+  const fine = Math.max(Math.abs(x - 2000), Math.abs(z + 11000));
+  if (fine <= 19000)
+    return Math.max(
+      0,
+      sample(hills, (x - 2000) / 31.25, (z + 11000) / 31.25, 1281),
+    );
+  let v = sample(local, x / 125, z / 125);
+  if (t > 0) v = v * (1 - t) + t * sample(region, x / 1000, z / 1000);
+  if (fine < 20000) {
+    const k = (20000 - fine) / 1000;
+    v =
+      v * (1 - k) +
+      k * sample(hills, (x - 2000) / 31.25, (z + 11000) / 31.25, 1281);
+  }
+  return Math.max(0, v);
 }
 const pavement = new Set();
 function keyP(x, z) {
@@ -176,11 +209,11 @@ export const env = {
     return false;
   },
 };
-function heightMap(raw) {
+function heightMap(raw, n = 1601) {
   const tex = new T.DataTexture(
     Uint16Array.from(raw, (v) => T.DataUtils.toHalfFloat(v * 0.5)),
-    1601,
-    1601,
+    n,
+    n,
     T.RedFormat,
     T.HalfFloatType,
   );
@@ -210,6 +243,8 @@ export function world(scene) {
   noiseTex.minFilter = noiseTex.magFilter = T.LinearFilter;
   noiseTex.needsUpdate = true;
   const uniforms = {
+    ...aerialLayers(),
+    fineMap: { value: heightMap(hills, 1281) },
     noiseTex: { value: noiseTex },
     sun: { value: V(0.67, 0.57, 0.42).normalize() },
     time: { value: 0 },
@@ -220,6 +255,7 @@ export function world(scene) {
     sjStreets: { value: new T.TextureLoader().load(sjRoads) },
     streets: { value: new T.TextureLoader().load(roads) },
   };
+  reflections(scene);
   const sky = new T.Mesh(
     new T.SphereGeometry(360000, 36, 20),
     new T.ShaderMaterial({
@@ -228,30 +264,13 @@ export function world(scene) {
       depthWrite: false,
       vertexShader: `varying vec3 dir;
  void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w*.999;}`,
-      fragmentShader:
-        glsl +
-        `
- varying vec3 dir;
- void main(){
- vec3 d=normalize(dir);
- float a=max(0.,dot(d,sun));
- float h=max(0.,d.y+.00031*sqrt(max(0.,cameraPosition.y)));
- vec3 c=mix(horizon(d),mix(vec3(.28,.558,.776),vec3(.060,.232,.443),min(1.,h)),1.-exp(-h*5.8));
- c*=exp(-max(0.,cameraPosition.y)*.000064*h);
- c+=vec3(1.,.85,.59)*(.41*pow(a,19.)+1.5*pow(a,650.)+smoothstep(.99991,.99998,a));
- if(d.y>.018){
- vec2 p=d.xz/(.032+d.y)*3.+cameraPosition.xz*.0002+time*.002;
- float k=cloud(p*1.2+vec2(1.,.32)*cloud(p*1.3));
- c=mix(c,vec3(.99,.97,.96),smoothstep(.48,.76,k)*.55*smoothstep(.02,.14,d.y));
- }
- gl_FragColor=vec4(c,1.);
- }`,
+      fragmentShader: glsl + atmosphere,
     }),
   );
   sky.frustumCulled = false;
   sky.renderOrder = -100;
   scene.add(sky);
-  const geo = new T.PlaneGeometry(2, 2, 416, 416);
+  const geo = new T.PlaneGeometry(2, 2, 424, 424);
   const ground = new T.Mesh(
     geo,
     new T.ShaderMaterial({
@@ -260,15 +279,18 @@ export function world(scene) {
       vertexShader: `
  #include <common>
  #include <logdepthbuf_pars_vertex>
- uniform sampler2D nearMap,farMap;
+ uniform sampler2D nearMap,farMap,fineMap;
  varying vec3 v;
  varying float el;
  void main(){
- vec2 ij=position.xy*208.;
- vec2 off=ij*125.+sign(ij)*pow(max(vec2(0.),abs(ij)-92.),vec2(2.5))*1.92;
- vec2 p=off+floor(cameraPosition.xz/125.+.5)*125.;
+ vec2 ij=position.xy*212.;
+ vec2 off=ij*31.25+sign(ij)*(pow(max(vec2(0.),abs(ij)-107.),vec2(2.))*1.04+pow(max(vec2(0.),abs(ij)-156.),vec2(2.7))*4.5);
+ vec2 p=off+floor(cameraPosition.xz/31.25+.5)*31.25;
  float r=max(abs(p.x),abs(p.y));
- el=mix(texture2D(nearMap,.5+p/(125.*1601.)).r,texture2D(farMap,.5+p/(1000.*1601.)).r,smoothstep(94000.,99000.,r));
+ vec2 fp=p-vec2(2000.,-11000.);
+ float fd=max(abs(fp.x),abs(fp.y));
+ el=mix(texture2D(nearMap,.5+p/(125.*1601.)).r,texture2D(farMap,.5+p/(1000.*1601.)).r,clamp((r-94000.)/5000.,0.,1.));
+ el=mix(el,texture2D(fineMap,.5+fp/(31.25*1281.)).r,clamp((20000.-fd)/1000.,0.,1.));
  v=vec3(p.x,max(0.,el)-dot(off,off)/12742000.,p.y);
  gl_Position=projectionMatrix*viewMatrix*vec4(v,1.);
  #include <logdepthbuf_vertex>
@@ -279,46 +301,7 @@ export function world(scene) {
  #include <logdepthbuf_pars_fragment>
  varying vec3 v;
  varying float el;
- uniform sampler2D streets,sjStreets,coreMap,park;
- void main(){
- #include <logdepthbuf_fragment>
- vec3 d=normalize(v-cameraPosition);
- float dist=length(v-cameraPosition);
- vec2 p=v.xz;
- vec3 c;
- if(el<.17){
- float ripple=noise2(p*vec2(.038,.2)+time*.12)+noise2(p*vec2(.015,.034)-time*.08);
- ripple+=.45*noise2(p*.00125);
- float shoal=1.-smoothstep(0.,6.,-el);
- float glint=pow(max(dot(reflect(d,normalize(vec3(.06*(ripple-1.),1.,.08*(ripple-1.)))),sun),0.),92.);
- c=mix(vec3(.045,.238,.344),vec3(.321,.562,.625),.12+ripple*.105+pow(1.-abs(d.y),4.)*.61)+vec3(1.,.86,.52)*glint+shoal*vec3(.003,.105,.082);
- }else{
- float n=cloud(p*.0025);
- vec3 nor=normalize(cross(dFdx(v),dFdy(v)));if(nor.y<0.)nor=-nor;
- c=mix(vec3(.236,.327,.226),vec3(.719,.632,.397),smoothstep(.23,.81,n));
- c*=.55+.68*max(0.,dot(nor,sun));
- bool sj=p.x>23000.;vec2 uv=sj?((p-vec2(23000.,14500.))/36864.):(p+vec2(15000.,35000.))/vec2(20480.,40960.);
- if(min(uv.x,uv.y)>0. && max(uv.x,uv.y)<1.){
- float road=sj?texture2D(sjStreets,vec2(uv.x,1.-uv.y)).r:texture2D(streets,vec2(uv.x,1.-uv.y)).r;
- c=mix(c,vec3(.61,.575,.555)-.32*road+noise2(p*.012)*.135,smoothstep(.018,.42,road));
- }
- vec2 core=(p+vec2(5500.,21500.))/5000.;
- vec2 edge=min(core,1.-core);
- if(min(edge.x,edge.y)>0.){
-   vec3 downtown=texture2D(coreMap,vec2(core.x,1.-core.y)).rgb;
-   c=mix(c,downtown,smoothstep(0.,.012,min(edge.x,edge.y)));
- }
- vec2 parkUV=(p+vec2(11500.,23800.))/5000.;
- vec2 parkEdge=min(parkUV,1.-parkUV);
- if(min(parkEdge.x,parkEdge.y)>0.){
-   vec3 green=texture2D(park,vec2(parkUV.x,1.-parkUV.y)).rgb;
-   c=mix(c,green*(.73+.34*max(0.,dot(nor,sun))),smoothstep(0.,.025,min(parkEdge.x,parkEdge.y)));
- }
- c+=.045*(noise2(p*.22)-.5);
- }
- float haze=1.-exp(-dist/(31500.+cameraPosition.y*3.2));
- gl_FragColor=vec4(mix(c,horizon(d),haze),1.);
- }`,
+ ${terrainSurface}`,
     }),
   );
   ground.frustumCulled = false;
@@ -363,7 +346,7 @@ function groupClouds(scene, map, random) {
   scene.add(clouds);
   const m = new T.SpriteMaterial({
     map,
-    opacity: 0.59,
+    opacity: 0.3,
     depthWrite: false,
     color: 0xfffcf6,
   });

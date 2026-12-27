@@ -1,3 +1,4 @@
+import { cityShadow, shadowSheet } from "./city-light.js";
 import { height, obstacle } from "./world.js";
 import { box, group, bake, cyl, rod, face, rng, sphere } from "./mesh.js";
 const pale = 0xe0dacf,
@@ -316,5 +317,37 @@ export function landmarks(scene) {
   waterfront(core);
   ballpark(core);
   sutro(core);
-  bake(core, false);
+  const mass = bake(core, false);
+  mass.material.onBeforeCompile = (shader) => {
+    shader.uniforms.shadeAtlas = { value: shadowSheet() };
+    shader.vertexShader =
+      "varying vec3 cityP;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\n cityP=position;",
+      );
+    shader.fragmentShader =
+      cityShadow +
+      "varying vec3 cityP;\n" +
+      shader.fragmentShader.replace(
+        "#include <color_fragment>",
+        `
+     #include <color_fragment>
+     vec3 N=normalize(vNormal);
+     vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),N),viewMatrix);
+     vec3 base=diffuseColor.rgb;
+     float frame=visibility(cityP);
+     if(base.r<base.b*.72&&base.b>.09){
+       vec3 skyTint=mix(vec3(.052,.094,.14),vec3(.32,.48,.64),smoothstep(-.48,.3,ray.y));
+       float angle=atan(ray.x,ray.z);
+       float irregular=fract(sin(dot(floor(cityP/vec3(3.,4.1,3.)),vec3(.917,.328,.806)))*721.1);
+       float towers=.4+.2*sin(angle*21.)+.13*sin(angle*46.+.8);
+       skyTint*=mix(1.,.56,smoothstep(.53,.57,towers-ray.y));
+       diffuseColor.rgb=mix(base,skyTint,.68)*(.74+.27*irregular);
+       diffuseColor.rgb+=vec3(.51,.42,.33)*pow(max(0.,dot(ray,vec3(.65,.64,.41))),180.);
+     }
+     diffuseColor.rgb*=mix(vec3(.51,.63,.71),vec3(1.),frame);
+   `,
+      );
+  };
 }

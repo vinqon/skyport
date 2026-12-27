@@ -1,3 +1,7 @@
+import { turn } from "./avionics.js";
+import { caption, isDial } from "./panels.js";
+let focus = 0,
+  heldControl = null;
 import { views, makeDeck, pose } from "./views.js";
 import { groundGuide, routes, taxiMap } from "./guidance.js";
 import { instruction, guide } from "./taxi.js";
@@ -131,8 +135,39 @@ function notify(text, seconds = 3) {
   $("toast").hidden = false;
   notice = elapsed + seconds;
 }
+const stations = [
+  [0, 0, 1],
+  [0, -0.344, 1.08],
+  [0.33, 0.927, 0.968],
+  [0.67, -0.734, 1.465],
+  [-0.66, -0.58, 1.11],
+];
+function station(index) {
+  if (index !== 0) expanded = false;
+  focus = index;
+  notice = 0;
+  if (index === 4)
+    stations[4] =
+      flight.a.brand === "BOEING"
+        ? [-0.26, -0.615, 1.15]
+        : [-0.716, -0.522, 1.17];
+  [look, tilt, zoom] = stations[index];
+  document.body.classList.toggle("focused", index !== 0);
+  $("tip").hidden = true;
+  $("stations").hidden = !flight || view !== 0;
+  for (const button of $("stations").children)
+    button.setAttribute(
+      "aria-pressed",
+      String(+button.dataset.preset === focus),
+    );
+}
+$("stations").onclick = (e) => {
+  if (e.target.dataset.preset) station(+e.target.dataset.preset);
+};
 function changeView(n) {
+  releasePointer();
   view = n;
+  station(0);
   look = tilt = 0;
   zoom = 1;
   $("viewName").textContent = views[view];
@@ -153,6 +188,7 @@ function position(i, start = false) {
     p.g.visible = p.stairs.visible = p.gear.visible = true;
   }
   flight = null;
+  station(0);
   rate = 1;
   look = tilt = view = 0;
   const a = fleet[i],
@@ -194,6 +230,7 @@ function cityFlight(site = "city") {
 }
 function beginTour() {
   if (
+    !flight.systems.bus ||
     !nav?.aligned ||
     flight.landed ||
     flight.park ||
@@ -207,7 +244,7 @@ function beginTour() {
   flight.tour = true;
   notify("湾区环飞已开始　·　V 加速　·　C 机外观察　·　方向键随时接管", 6);
 }
-function board(a, mode = "stand") {
+function board(a, mode = "stand", cold = false) {
   render.shadowMap.needsUpdate = true;
 
   destination =
@@ -227,6 +264,21 @@ function board(a, mode = "stand") {
   camera.fov = 65;
   camera.updateProjectionMatrix();
   if (mode === "city") return;
+  if (mode === "stand" && cold) {
+    Object.assign(flight.systems, {
+      battery: false,
+      bus: false,
+      engineLeft: false,
+      engineRight: false,
+      spoolLeft: 0,
+      spoolRight: 0,
+      navLight: false,
+      beacon: false,
+    });
+    station(2);
+    notify("冷舱练习　·　先合上 BATTERY，再分别启动 ENG L 和 ENG R", 6);
+    return;
+  }
   if (mode === "stand")
     notify("机位 N0" + (a.i + 1) + "　·　经 C、C2 滑向 28R　·　R 查看全程", 3);
   else if (mode === "final")
@@ -306,11 +358,16 @@ function fly(dt) {
     a = f.a,
     p = planes[a.i];
   const u = {
-    pitch: held("ArrowDown") - held("ArrowUp"),
-    roll: held("KeyD") + held("ArrowRight") - held("KeyA") - held("ArrowLeft"),
+    pitch: held("ArrowDown") - held("ArrowUp") + f.systems.stickY,
+    roll:
+      held("KeyD") +
+      held("ArrowRight") -
+      held("KeyA") -
+      held("ArrowLeft") +
+      f.systems.stickX,
     thrust: held("KeyW") - held("KeyS"),
     yaw: held("KeyE") - held("KeyQ"),
-    brake: held("Space"),
+    brake: held("Space") || heldControl?.id === "brake",
     reverse: held("KeyX"),
   };
   if (
@@ -357,6 +414,10 @@ function fly(dt) {
     );
 }
 function action(code) {
+  if (code === "Escape" && focus && !panel) {
+    station(0);
+    return;
+  }
   if (code === "Escape") {
     if (!flight?.crash) show(panel ? "" : "pause");
     return;
@@ -392,6 +453,13 @@ function action(code) {
     notify("已接管飞机");
     return;
   }
+  if (["Digit9", "Digit0", "Minus", "Equal"].includes(code)) {
+    changeView(0);
+    station(
+      code === "Digit9" ? 1 : code === "Digit0" ? 2 : code === "Minus" ? 3 : 4,
+    );
+    return;
+  }
   if (/^Digit[1-8]$/.test(code)) {
     changeView(+code.slice(-1) - 1);
     return;
@@ -405,7 +473,7 @@ function action(code) {
       break;
     case "KeyB":
       if (f.ground && f.speed < 1.5) {
-        f.park = !f.park;
+        turn(f, "park");
         notify(f.park ? "已设置停机刹车" : "已松开停机刹车");
       }
       break;
@@ -429,12 +497,16 @@ function action(code) {
       board(f.a, "final");
       break;
     case "KeyG":
-      if (!f.ground) {
+      if (!f.ground && f.autopilot !== "app") {
         f.gear = !f.gear;
         notify(f.gear ? "正在放下起落架" : "正在收起起落架");
       }
       break;
     case "KeyF":
+      if (f.autopilot === "app") {
+        notify("自动进近正在控制襟翼");
+        break;
+      }
       f.flaps = (f.flaps + 1) % 4;
       notify("襟翼 " + f.flaps);
       break;
@@ -443,12 +515,15 @@ function action(code) {
       notify("模拟速度 ×" + rate);
       break;
     case "KeyH":
-      if (f.ground) break;
+      if (f.ground || !f.systems.bus) {
+        notify("自动驾驶需要离地并接通电源");
+        break;
+      }
       engage(f, f.autopilot ? "" : "hold");
-      notify(f.autopilot ? "保持当前高度、航向和速度" : "已改为手动控制");
+      notify(f.autopilot ? "自动驾驶已接通，按面板设定飞行" : "已改为手动控制");
       break;
     case "KeyP": {
-      if (f.ground) break;
+      if (f.ground || !f.systems.bus) break;
       if (f.autopilot === "app") {
         engage(f, "");
         notify("已改为手动控制");
@@ -774,6 +849,19 @@ function drawFlight(f) {
     line = "襟翼超速　·　按 F 循环至 0";
   if (!f.ground && f.mach > a.mmo) line = "超速　·　按 S 减小推力";
   $("flight").textContent = (rate !== 1 ? "×" + rate + "　" : "") + line;
+  if (f.park && f.ground && !f.systems.bus)
+    $("flight").textContent = "无供电　·　按 0 查看顶板，接通 BATTERY";
+  else if (
+    f.ground &&
+    Math.min(f.systems.spoolLeft, f.systems.spoolRight) < 0.985
+  )
+    $("flight").textContent =
+      "按 0 查看顶板　·　左发 " +
+      Math.round(f.systems.spoolLeft * 100) +
+      "%　右发 " +
+      Math.round(f.systems.spoolRight * 100) +
+      "%";
+  if (focus) return;
   const value = [
     [f.ground ? "地速" : "空速", v, "kt"],
     ["高度", Math.round(f.y * ft), "ft"],
@@ -799,14 +887,14 @@ function drawFlight(f) {
   }
   if (nav && !f.tour && (!nav.onStrip || expanded) && W > 660) {
     if (view || expanded) taxiMap(c, W, H, f, nav, routes[a.i], expanded);
-    if (!expanded && W > 800) {
+    if (view && !expanded && W > 800) {
       const status =
         (f.taxiAssist ? "滑行限速 15 节" : "手动推力") + "   ·   R 滑行图";
       pill(W - 216, H - 55, 195, 34);
       drawText(status, W - 118, H - 33, 13, "#fff", "center", "Arial");
     }
   }
-  if (f.y > 2000 || (view && !f.ground)) {
+  if (view && !f.ground) {
     const at = air(f.y);
     pill(W / 2 - 144, H - 43, 288, 31);
     drawText(
@@ -927,6 +1015,7 @@ function chart() {
 }
 function show(name) {
   panel = name;
+  releasePointer();
   key.clear();
   drag = false;
   $("screen").hidden = !name;
@@ -960,7 +1049,7 @@ function show(name) {
   if (name === "help") {
     html =
       title("FLIGHT MANUAL   /   01", "飞行操作") +
-      "<section>" +
+      "<p>按 1 看前方，9 看仪表，0 看顶板，减号看油门台，等号看驾驶杆。悬停看中文说明，左键增加、右键减少，旋钮可滚动或上下拖动。点仪表屏可切换页面，油门和驾驶杆可以拖动。</p><section>" +
       controls("停机坪与地面操作", [
         ["W A S D", "步行，按住 Shift 快跑"],
         ["拖动鼠标", "环视，驾驶时松开回正"],
@@ -983,7 +1072,7 @@ function show(name) {
         ["C / V", "循环视角 / 调整模拟速度"],
         ["1 – 8", "选择视角，滚轮缩放"],
         ["U", "隐藏或恢复界面与箭头"],
-        ["H", "保持当前高度、航向与速度"],
+        ["H", "自动驾驶，按仪表目标值飞行"],
         ["L", "重置到目标跑道前 8 公里"],
         ["P", "自动进近与刹停，移动方向键接管"],
       ]) +
@@ -1014,7 +1103,7 @@ function show(name) {
       heading(destination.h) +
       "°，目标海拔约 " +
       Math.round((destination.y + 539) * ft) +
-      ' 英尺，按 P 接通自动进近。</p><small>地图 © <a target="_blank" href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · OurAirports · Mapzen Terrain Tiles · USGS · NOAA</small>';
+      ' 英尺，按 P 接通自动进近。</p><small>地图 © <a target="_blank" href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · OurAirports · Mapzen Terrain Tiles · USGS / USDA NAIP · NOAA</small>';
   } else if (name === "crash") {
     const b = f.crash;
     html =
@@ -1051,6 +1140,7 @@ function show(name) {
         : "") +
       (f
         ? button("stand", "回到机位", name === "crash") +
+          button("cold", "冷舱练习") +
           button("final", "降落练习") +
           button("walk", "返回机坪")
         : "") +
@@ -1078,6 +1168,7 @@ $("content").onclick = (e) => {
     return;
   }
   if (["city", "bridge", "sj"].includes(a)) cityFlight(a);
+  if (a === "cold") board(flight.a, "stand", true);
   if (a === "walk") position(flight.a.i);
   if (a === "stand" || a === "final") board(flight.a, a);
   show("");
@@ -1088,6 +1179,18 @@ game.addEventListener(
   (e) => {
     if (!flight || panel) return;
     e.preventDefault();
+    const id = hitControl(e);
+    if (id && isDial(id)) {
+      operate(
+        id,
+        (e.deltaY < 0 ? 1 : -1) *
+          (e.shiftKey && ["speed", "heading", "altitude", "vs"].includes(id)
+            ? 10
+            : 1),
+      );
+      tooltip(e, id);
+      return;
+    }
     zoom = clamp(zoom * Math.exp(-e.deltaY * 0.0013), 0.74, 2.35);
   },
   { passive: false },
@@ -1110,23 +1213,132 @@ addEventListener("keydown", (e) => {
   action(e.code);
 });
 addEventListener("keyup", (e) => key.delete(e.code));
-game.onpointerdown = (e) => {
-  if (flight && !view) {
-    const code = deck.hit((2 * e.clientX) / W - 1, 1 - (2 * e.clientY) / H);
-    if (code) {
-      action(code);
-      return;
-    }
+function hitControl(e) {
+  if (panel || !flight || view || (expanded && nav)) return null;
+  return deck.hit((2 * e.clientX) / W - 1, 1 - (2 * e.clientY) / H);
+}
+function tooltip(e, id) {
+  const tip = $("tip");
+  tip.hidden = !id || !flight || !!view;
+  if (tip.hidden) return;
+  tip.textContent = caption(flight, id);
+  tip.dataset.control = id;
+  tip.style.left = clamp(e.clientX + 14, 4, W - tip.offsetWidth - 6) + "px";
+  tip.style.top = clamp(e.clientY - 47, 8, H - tip.offsetHeight - 5) + "px";
+}
+function operate(id, delta) {
+  const f = flight;
+  if (
+    f.tour &&
+    ![
+      "taxiLight",
+      "landingLight",
+      "navLight",
+      "strobe",
+      "wiper",
+      "beacon",
+      "brightness",
+      "dim",
+      "standbyPage",
+      "enginePage",
+      "ndMode",
+      "running",
+      "range",
+      "busTest",
+      "flood",
+      "backlight",
+      "fd",
+    ].includes(id)
+  ) {
+    f.tour = false;
+    engage(f, "");
+    rate = 1;
+    notify("已接管飞机");
+    return;
   }
-  drag = true;
-  game.setPointerCapture(e.pointerId);
-};
-game.onpointerup = game.onpointercancel = () => {
+  if (!f.systems.bus && ["ap", "athr", "app"].includes(id)) {
+    notify("请先在顶板接通电源");
+    return;
+  }
+  if (id === "ap" || id === "app") {
+    if (f.ground) notify("离地后才可接通自动驾驶与进近");
+    else action(id === "ap" ? "KeyH" : "KeyP");
+    return;
+  }
+  if (
+    f.autopilot === "app" &&
+    ["speed", "heading", "altitude", "vs", "flaps", "gear"].includes(id)
+  ) {
+    notify("请先退出自动进近再更改设定");
+    return;
+  }
+  const result = turn(f, id, delta);
+  if (result) notify(result, 2);
+}
+function releasePointer() {
+  if (flight) {
+    flight.systems.stickX = 0;
+    flight.systems.stickY = 0;
+  }
+  if (drag && flight) [look, tilt] = stations[focus];
+  heldControl = null;
   drag = false;
-  look = tilt = 0;
+  game.style.cursor = "";
+  $("tip").hidden = true;
+}
+game.oncontextmenu = (e) => e.preventDefault();
+game.onpointerdown = (e) => {
+  if (panel) return;
+  const id = hitControl(e);
+  game.setPointerCapture(e.pointerId);
+  if (!id) {
+    drag = true;
+    return;
+  }
+  const sign = e.button === 2 ? -1 : 1;
+  heldControl = { id, x: e.clientX, y: e.clientY, step: 0 };
+  if (id !== "stick" && id !== "tiller" && id !== "brake")
+    operate(
+      id,
+      sign *
+        (e.shiftKey && ["speed", "heading", "altitude", "vs"].includes(id)
+          ? 10
+          : 1),
+    );
+  tooltip(e, id);
 };
+game.onpointerup = game.onpointercancel = releasePointer;
 game.onpointermove = (e) => {
-  if (!drag) return;
+  if (heldControl && flight) {
+    const { id, x, y, step } = heldControl;
+    if (id === "tiller") {
+      if (flight.ground)
+        flight.systems.stickX = clamp((e.clientX - x) / 60, -1, 1);
+    } else if (id === "stick") {
+      flight.systems.stickX = clamp((e.clientX - x) / 68, -1, 1);
+      flight.systems.stickY = clamp((e.clientY - y) / 65, -1, 1);
+    } else if (isDial(id)) {
+      const diff = Math.trunc((y - e.clientY) / (id === "throttle" ? 4 : 6));
+      if (diff !== step) {
+        operate(id, diff - step);
+        heldControl.step = diff;
+      }
+    }
+    tooltip(e, id);
+    return;
+  }
+  if (!drag) {
+    const id = hitControl(e);
+    game.style.cursor = id
+      ? isDial(id)
+        ? "ns-resize"
+        : id === "stick" || id === "tiller"
+          ? "grab"
+          : "pointer"
+      : "";
+    tooltip(e, id);
+    return;
+  }
   if (flight) {
     look = clamp(
       look + (e.movementX * 0.004) / zoom,
@@ -1135,8 +1347,8 @@ game.onpointermove = (e) => {
     );
     tilt = clamp(
       tilt - (e.movementY * 0.004) / zoom,
-      view ? -0.49 : -0.81,
-      0.76,
+      view ? -0.49 : -1.18,
+      1.34,
     );
   } else {
     player.h += e.movementX * 0.004;
@@ -1147,11 +1359,14 @@ function frame(now) {
   const dt = last ? clamp((now - last) * 0.001, 0, 0.125) : 0;
   last = now;
   if (audio) {
-    const power = flight?.power || 0,
+    const engines = flight
+        ? (flight.systems.spoolLeft + flight.systems.spoolRight) / 2
+        : 0,
+      power = (flight?.power || 0) * engines,
       t = audio.currentTime,
       active = audioOn && !panel;
     volume.gain.setTargetAtTime(
-      active && flight ? 0.025 + power * 0.038 : 0,
+      active && flight ? 0.025 * engines + power * 0.038 : 0,
       t,
       0.09,
     );
@@ -1199,7 +1414,7 @@ function frame(now) {
     c.clearRect(0, 0, W, H);
     if (flight) drawFlight(flight);
     else drawStands();
-    compass((flight?.h ?? player.h) + look);
+    if (!focus) compass((flight?.h ?? player.h) + look);
   }
   requestAnimationFrame(frame);
 }
@@ -1217,7 +1432,7 @@ function init() {
   scene.background = new T.Color(0xa6d2eb);
   scene.fog = new T.FogExp2(0xc4dae7, 0.000046);
   camera = new T.PerspectiveCamera(60, 1, 0.12, 430000);
-  scene.add(new T.HemisphereLight(0xe1eeff, 0xb7abb0, 1.87));
+  scene.add(new T.HemisphereLight(0xe1eeff, 0xb7abb0, 1.56));
   const sun = new T.DirectionalLight(0xffeed7, 2.36);
   sun.position.set(-255, 280, -620);
   sun.target.position.set(-540, 0, -830);

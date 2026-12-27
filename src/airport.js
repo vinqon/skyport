@@ -1,3 +1,6 @@
+import { roads, parking, tracks, parkingLanes } from "./airportAccess.js";
+import { airportSurfaces } from "./airportSurfaces.js";
+import { taxiRoute } from "./taxi.js";
 import { buildCity } from "./city.js";
 import {
   holdBars,
@@ -41,59 +44,6 @@ function line(g, c, x, z, X, Z, w, y) {
     Math.hypot(x - X, z - Z) + 0.025,
   );
   m.rotation.y = Math.atan2(X - x, Z - z);
-}
-function concrete(asphalt) {
-  const map = texture(1024, 1024, (c, w, h) => {
-    const im = c.createImageData(w, h);
-    for (let i = 0; i < w * h; i++) {
-      const v = (asphalt ? 75 : 166) + random() * 32 - 16;
-      im.data.set(
-        [v, v + (asphalt ? 4 : 0), v + (asphalt ? 6 : -4), 255],
-        i * 4,
-      );
-    }
-    c.putImageData(im, 0, 0);
-    for (let i = 0; i < 3200; i++) {
-      c.fillStyle = random() < 0.5 ? "#201b1607" : "#fff9ee06";
-      c.fillRect(random() * w, random() * w, random() * 35, random() * 16);
-    }
-    if (!asphalt)
-      for (let x = 0; x < 1024; x += 256)
-        for (let y = 0; y < 1024; y += 256) {
-          c.fillStyle = "rgba(72,61,46," + random() * 0.11 + ")";
-          c.fillRect(x, y, 256, 256);
-          c.strokeStyle = "#312e2788";
-          c.lineWidth = 1.8;
-          c.strokeRect(x, y, 256, 256);
-          c.strokeStyle = "#eee8d977";
-          c.lineWidth = 1;
-          c.strokeRect(x + 1.5, y + 1.5, 253, 253);
-        }
-
-    for (let i = 0; i < 410; i++) {
-      let x = random() * w,
-        y = random() * h;
-      c.beginPath();
-      c.moveTo(x, y);
-      let a = random() * Math.PI * 2;
-      for (let j = 0; j < 6; j++) {
-        a += (random() - 0.5) * 1.4;
-        x += Math.cos(a) * 3.2;
-        y += Math.sin(a) * 3.2;
-        c.lineTo(x, y);
-      }
-      c.strokeStyle = asphalt ? "#11080119" : "#1d131427";
-      c.lineWidth = 0.66;
-      c.stroke();
-    }
-  });
-  map.wrapS = map.wrapT = T.RepeatWrapping;
-  map.repeat.set(1 / 22, 1 / 22);
-  return new T.MeshStandardMaterial({
-    map,
-    side: T.DoubleSide,
-    roughness: 0.93,
-  });
 }
 // Group joined bands by surface. Texture coordinates stay in world metres so
 // adjacent taxiways line up even when they share the same pavement.
@@ -194,12 +144,33 @@ function guideSign(root, x, z, angle, parts) {
   );
 }
 
-function taxiways(root, asphalt) {
-  const shoulders = paving(root, 0x676562),
+function taxiways(root, surfaces) {
+  const { asphalt } = surfaces;
+  const shoulders = paving(root, surfaces.shoulder),
     tarmac = paving(root, asphalt);
   const dark = paving(root, 0x262a2d),
-    markings = paving(root, 0xf2b735);
-  const fixtures = group(root);
+    markings = paving(root, surfaces.paint);
+  const exit = paving(root, asphalt);
+  for (const a of fleet) {
+    const route = taxiRoute(a, strips[8], data);
+    const p = [];
+    // Start after leaving the stands. Stacking the asphalt over concrete
+    // along the entire route causes distant stripes in aerial views.
+    for (let d = 0; d < route.join; d += 3) {
+      const pt = route.at(d);
+      if (pt[1] > -752 || pt[0] > -333) p.push(pt);
+    }
+    p.push(route.at(route.join));
+    exit.band(p, 25, 3.065);
+    // Keep the painted centreline continuous even with the training arrows disabled.
+    const centerLine = route.pts.filter(
+      (point, i) => i > 0 && route.nearest(...point).s <= route.join + 0.01,
+    );
+    dark.band([[a.x, a.z + 29], ...centerLine], 0.39, 3.069);
+    markings.band([[a.x, a.z + 29], ...centerLine], 0.22, 3.073);
+  }
+  exit.finish();
+  const fixtures = detailZone(root, -15, 0, 2830);
   for (const way of data.taxiway) {
     shoulders.band(way, 35, 3.013);
     tarmac.band(way, 25, 3.038);
@@ -304,19 +275,109 @@ function taxiways(root, asphalt) {
 }
 function rubber() {
   return texture(384, 1024, (c, w, h) => {
-    for (let i = 0; i < 920; i++) {
+    for (let i = 0; i < 1070; i++) {
       const cx = (random() + random() + random() - 1.5) * 0.18;
       const x = w * (0.5 + (random() < 0.5 ? -1 : 1) * 0.165 + cx);
       const y = random() * h * 0.66 + random() * h * 0.08;
       c.fillStyle = "rgba(18,16,13," + (0.03 + random() * 0.071) + ")";
       const len = (0.04 + random() * 0.22) * h;
-      c.fillRect(x, y, 1 + random() * 6, len);
+      const lineWidth = 0.46 + random() * 5.8;
+      const end = x + random() * 6 - 3;
+      for (let j = 0; j < 18; j++) {
+        if (random() < 0.1) continue;
+        const v = j / 18;
+        c.fillRect(
+          x * (1 - v) + end * v,
+          y + v * len,
+          lineWidth * (0.63 + random() * 0.51),
+          len / 18 + 0.33,
+        );
+      }
     }
   });
 }
-function runway(g, r, material, skid) {
+// In the three practice approaches the four lamps form a simplified visual
+// slope indicator. Project a red/white fan in world space so every cockpit
+// and wing camera sees the colour associated with its own viewing angle.
+function approachLamps(base, r) {
+  const bulbs = [],
+    angles = [];
+  const hardware = group(base);
+  const left = -r.width * 0.5 - 12;
+  for (let i = 0; i < 4; i++) {
+    const x = left - i * 9.1,
+      z = -303;
+    box(hardware, 0xeae7dd, x, 0.43, z, 2.24, 0.61, 0.89);
+    box(hardware, 0x632d24, x, 0.46, z + 0.455, 2.09, 0.46, 0.03);
+    for (let k = -1; k <= 1; k++)
+      box(hardware, 0xdfd5cb, x + k * 0.71, 0.47, z + 0.496, 0.43, 0.27, 0.023);
+    bulbs.push(x, 0.48, z + 0.51);
+    angles.push(((3.5 - i / 3) * Math.PI) / 180);
+  }
+  bake(hardware, false);
+  const geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(bulbs, 3));
+  geo.setAttribute("cutoff", new T.Float32BufferAttribute(angles, 1));
+  const mat = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `
+   #include <common>
+   #include <logdepthbuf_pars_vertex>
+   attribute float cutoff;
+   varying vec3 led;
+   varying float envelope;
+   void main(){
+      vec3 pos=(modelMatrix*vec4(position,1.)).xyz;
+      vec3 eye=cameraPosition-pos;
+      vec3 back=(modelMatrix*vec4(0.,0.,1.,0.)).xyz;
+      float along=dot(eye,back);
+      float distanceToLamp=length(eye);
+      float lampAngle=atan(eye.y,max(.1,along));
+      float horizontal=dot(normalize(vec3(eye.x,0.,eye.z)),back);
+      envelope=smoothstep(.943,.988,horizontal)*(1.-smoothstep(4700.,7600.,distanceToLamp))*(1.-smoothstep(.145,.245,lampAngle));
+      led=mix(vec3(1.,.007,.002),vec3(1.,1.,.90),smoothstep(cutoff-.00068,cutoff+.00068,lampAngle));
+      gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
+      gl_PointSize=clamp(5.+1010./max(5.,distanceToLamp),4.,35.);
+      #include <logdepthbuf_vertex>
+   }`,
+    fragmentShader: `
+   #include <logdepthbuf_pars_fragment>
+   varying vec3 led;
+   varying float envelope;
+   void main(){
+      #include <logdepthbuf_fragment>
+      float d=length(gl_PointCoord*2.-1.);
+      gl_FragColor=vec4(led,envelope*(1.-smoothstep(.15,.72,d)));
+      #include <colorspace_fragment>
+   }`,
+  });
+  base.add(new T.Points(geo, mat));
+}
+
+// Hide detail smaller than a pixel once far from the corresponding building
+// cluster. The solid halls and all runway guidance stay loaded.
+function detailZone(parent, x, z, range) {
+  const lod = new T.LOD();
+  lod.position.set(x, 0, z);
+  const near = new T.Group();
+  near.position.set(-x, 0, -z);
+  lod.addLevel(near, 0);
+  lod.addLevel(new T.Group(), range, 0.13);
+  parent.add(lod);
+  return near;
+}
+
+function runway(g, r, surfaces, skid) {
+  const material = surfaces.asphalt;
   const base = group(g, r.x, r.y, r.z);
   base.rotation.y = -r.h;
+  if (
+    (r.code === "KSFO" && r.id === "28R") ||
+    (r.code === "KSJC" && r.id === "30R") ||
+    (r.code === "KOAK" && r.id === "30")
+  )
+    approachLamps(base, r);
   const m = group(base),
     w = r.width,
     L = r.len;
@@ -407,7 +468,8 @@ function runway(g, r, material, skid) {
     for (let j = 0; j < 16; j++)
       box(s, 0x4cd69c, ((j - 7.5) * w) / 16, 0.12, 0, 0.39, 0.13, 0.39);
   }
-  bake(m, false);
+  const markings = bake(m, false);
+  surfaces.coat(markings.material, "PAINT");
 }
 function tower(root) {
   const g = group(root, -773, 3, 461);
@@ -590,14 +652,14 @@ function standWear() {
     }
   });
 }
-function apron(root) {
+function apron(root, surfaces) {
   const fixed = group(root),
-    tarmac = concrete(false);
+    tarmac = surfaces.concrete;
   for (const a of data.apron) {
-    const surface = slab(root, tarmac, a, 3.045);
+    const surface = slab(root, tarmac, a, 3.034);
     surface.castShadow = false;
   }
-  slab(
+  const north = slab(
     root,
     tarmac,
     [
@@ -606,39 +668,41 @@ function apron(root) {
       [-333, -752],
       [-757, -752],
     ],
-    3.061,
+    3.065,
   );
 
+  north.castShadow = false;
+  const paintwork = group(root);
   const wear = standWear();
   const wornMarking = paving(root, 0x303339);
   for (let i = 0; i < 2; i++)
-    line(fixed, paint, -756, -876 + i * 8, -334, -876 + i * 8, 0.15, 3.082);
+    line(paintwork, paint, -756, -876 + i * 8, -334, -876 + i * 8, 0.15, 3.082);
   for (let x = -750; x < -340; x += 6) {
-    line(fixed, paint, x, -872, x + 2.9, -872, 0.133, 3.082);
+    line(paintwork, paint, x, -872, x + 2.9, -872, 0.133, 3.082);
   }
   // Hash marks distinguish the equipment staging strip from the stand.
   for (let x = -756; x < -340; x += 2.3) {
-    line(fixed, paint, x, -868, x + 4, -863, 0.17, 3.078);
+    line(paintwork, paint, x, -868, x + 4, -863, 0.17, 3.078);
   }
-  line(fixed, red, -757, -862.9, -333, -862.9, 0.28, 3.078);
+  line(paintwork, red, -757, -862.9, -333, -862.9, 0.28, 3.078);
   for (let a of fleet) {
     let x = a.x,
       z = a.z,
       w = a.span / 2 + 5;
-    sign(root, x, 3.067, z + 6, a.span * 0.57, a.len * 1.22, wear).rotation.x =
+    sign(root, x, 3.07, z + 6, a.span * 0.57, a.len * 1.22, wear).rotation.x =
       -Math.PI / 2;
     wornMarking.band(
       [
         [x, z - 37],
-        [x, z + 69],
+        [x, z + 29],
       ],
       0.46,
       3.076,
     );
     for (const k of [-1, 1]) {
-      line(fixed, paint, x + k * w, z - 39, x + k * w, z + 43, 0.24, 3.074);
+      line(paintwork, paint, x + k * w, z - 39, x + k * w, z + 43, 0.24, 3.074);
       line(
-        fixed,
+        paintwork,
         red,
         x + k * (w - 0.4),
         z - 39,
@@ -648,9 +712,22 @@ function apron(root) {
         3.076,
       );
     }
-    line(fixed, gold, x, z - 37, x, z + 69, 0.22, 3.077);
+    line(paintwork, gold, x, z - 37, x, z + 29, 0.22, 3.077);
     for (let dz of [13, 17, 21, 25])
-      line(fixed, gold, x - 1.5, z + dz, x + 1.5, z + dz, 0.19, 3.078);
+      line(paintwork, gold, x - 1.5, z + dz, x + 1.5, z + dz, 0.19, 3.078);
+    // Wheel chocks are removed for taxi. The tie-down covers, drain channels
+    // and corner chevrons stay flush with the apron after the jet leaves.
+    for (const k of [-1, 1]) {
+      const d = x + k * (w - 4.8);
+      const shape = group(paintwork, d, 3.077, z + 19.8);
+      box(shape, 0x565550, 0, 0, 0, 0.24, 0.014, 8);
+      for (let j = -3; j <= 3; j++)
+        box(shape, 0x282827, 0, 0.008, j, 0.18, 0.004, 0.92);
+      cyl(shape, 0x605f5a, k * 1.73, 0, -5.21, 0.34, 0.34, 0.02, 20);
+      cyl(shape, 0xa5a49d, k * 1.73, 0.009, -5.21, 0.27, 0.27, 0.02, 20);
+      line(paintwork, red, d, z + 27, d + 2.86 * k, z + 27, 0.144, 3.078);
+      line(paintwork, red, d, z + 27, d, z + 24.7, 0.144, 3.078);
+    }
     const tag = texture(512, 256, (c) => {
       c.fillStyle = "#252931";
       c.fillRect(0, 0, 512, 256);
@@ -666,7 +743,7 @@ function apron(root) {
     for (let j = 0; j < 6; j++) {
       const e = z + 12 + j * 2.8;
       const X = x + a.dia * 0.5 + 3.7;
-      line(fixed, paint, X, e, X + 2.7, e, 0.68, 3.079);
+      line(paintwork, paint, X, e, X + 2.7, e, 0.68, 3.079);
     }
     s.rotation.x = -Math.PI / 2;
     for (let k of [-1, 1])
@@ -679,9 +756,11 @@ function apron(root) {
       }
   }
   for (let x = -760; x < -320; x += 4)
-    line(fixed, paint, x, -787, x + 2, -787, 0.19, 3.076);
+    line(paintwork, paint, x, -787, x + 2, -787, 0.19, 3.076);
 
   wornMarking.finish();
+  const surfacePaint = bake(paintwork, false);
+  surfaces.coat(surfacePaint.material, "PAINT");
   for (let x = -751; x <= -310; x += 100) lightmast(fixed, x, -886);
   for (const [x, k] of [
     [-736, "fuel"],
@@ -695,8 +774,8 @@ function apron(root) {
   tower(fixed);
   bake(fixed);
 }
-function boardingBridges(root) {
-  const body = group(root);
+function boardingBridges(root, surfaces) {
+  const body = detailZone(root, -1060, 433, 2340);
   for (const [, points] of jetways) {
     const [x, z] = points[0];
     const [X, Z] = points.at(-1);
@@ -718,7 +797,7 @@ function boardingBridges(root) {
     cyl(body, metal, X, 4.73, Z, 0.56, 0.56, 3.64, 8);
     box(body, 0x2e3a43, X, 3.39, Z, 3.15, 0.66, 1.19);
   }
-  bake(body, false);
+  surfaces.coat(bake(body, false).material, "FACADE");
 }
 // The storage area just south of the stands has three cylindrical tanks
 // and a long service building. The map includes outlines only for the latter.
@@ -815,10 +894,19 @@ function serviceYard(root) {
   bake(body, false);
 }
 
-function terminals(root) {
+function terminals(root, surfaces) {
   serviceYard(root);
   const blocks = group(root);
-  boardingBridges(root);
+  const extras = new Map();
+  function detailGroup(x, z) {
+    const i = Math.floor(x / 500),
+      j = Math.floor(z / 500);
+    const id = i + 100 * j;
+    if (!extras.has(id))
+      extras.set(id, detailZone(root, 500 * i + 250, 500 * j + 250, 930));
+    return extras.get(id);
+  }
+  boardingBridges(root, surfaces);
   for (let [type, h, p] of [...data.buildings, ...missingHalls]) {
     const xs = p.map((q) => q[0]),
       zs = p.map((q) => q[1]),
@@ -833,7 +921,8 @@ function terminals(root) {
     if (z > -638 && z < -605 && x > -450 && x < -394 && w < 18) continue;
     const term = type == "terminal";
     slab(blocks, term ? 0xa8b2b6 : 0xb2b6b2, p, y - 4, h + 4);
-    if (term || (z < -800 && w * d > 3800)) roofPlant(blocks, p, h, y);
+    if (term || (z < -800 && w * d > 3800))
+      roofPlant(detailGroup(x, z), p, h, y);
     const northService =
       z < -471 &&
       z > -1180 &&
@@ -860,16 +949,18 @@ function terminals(root) {
           0.21,
         );
         box(wall, 0xeaede9, 0, h - 0.49, 0, len + 1, 1.12, 1.4);
+        const accents = group(detailGroup(x, z), (a + c) / 2, y, (b + e) / 2);
+        accents.rotation.y = wall.rotation.y;
         if (term || len > 33) {
           for (let j of [0.17, 0.38, 0.63])
-            box(wall, 0x6d8187, 0, h * j, 0, len, 0.15, 0.39);
-          box(wall, 0x506271, 0, h - 0.98, 0, len, 0.18, 1.23);
+            box(accents, 0x6d8187, 0, h * j, 0, len, 0.15, 0.39);
+          box(accents, 0x506271, 0, h - 0.98, 0, len, 0.18, 1.23);
           if (!term) {
             for (let u = 6; u < len - 6; u += 16) {
-              box(wall, 0x364449, u - len / 2, 2.2, 0, 6.86, 4.4, 0.31);
+              box(accents, 0x364449, u - len / 2, 2.2, 0, 6.86, 4.4, 0.31);
               for (let j = 0; j < 4; j++)
                 box(
-                  wall,
+                  accents,
                   0x899294,
                   u - len / 2,
                   1.37 + j * 0.785,
@@ -883,16 +974,18 @@ function terminals(root) {
         }
         if (term || z < -710 || northService)
           for (let u = 1; u < len; u += 4)
-            box(wall, metal, u - len / 2, h * 0.58, 0, 0.22, h * 0.5, 0.43);
+            box(accents, metal, u - len / 2, h * 0.58, 0, 0.22, h * 0.5, 0.43);
       }
     }
   }
-  bake(blocks);
-  parkedFleet(root);
+  for (const e of extras.values()) bake(e, false);
+  const structures = bake(blocks);
+  surfaces.coat(structures.material, "FACADE");
+  parkedFleet(root, surfaces);
 }
 // Repeat the baked, lower-detail aircraft pieces, instead of rebuilding their
 // geometry and paint textures at every gate. Each instance keeps its gear down.
-function parkedFleet(root) {
+function parkedFleet(root, surfaces) {
   const lanes = group(root);
   const poses = [[], []],
     claimed = [];
@@ -905,7 +998,8 @@ function parkedFleet(root) {
       z = q[1] + Math.cos(h) * 14;
     if (claimed.some(([X, Z]) => Math.hypot(x - X, z - Z) < 52)) continue;
     if (height(x, z) < 1) continue;
-    claimed.push([x, z]);
+    claimed.push([x, z, h]);
+    surfaces.parked(x, z, h);
     spot.position.set(x, 3, z);
     spot.rotation.y = -h;
     spot.updateMatrix();
@@ -920,7 +1014,9 @@ function parkedFleet(root) {
     }
     for (const y of [10, 13, 16]) box(s, gold, 0, 0.085, -y, 2.1, 0.012, 0.16);
   }
+  serviceFleet(detailZone(root, -1010, 435, 1200), claimed);
   bake(lanes, false);
+  const farStand = detailZone(root, -980, 480, 2600);
   for (let i = 0; i < poses.length; i++) {
     const { g } = aircraft(new T.Group(), fleet[i], true);
     g.updateMatrixWorld(true);
@@ -936,7 +1032,7 @@ function parkedFleet(root) {
         objects.setMatrixAt(j, mat.multiplyMatrices(pose, o.matrixWorld)),
       );
       objects.receiveShadow = true;
-      root.add(objects);
+      farStand.add(objects);
     });
   }
 }
@@ -969,15 +1065,165 @@ function roofPlant(target, p, h, y) {
     }
   }
 }
+function accessRoads(root, surfaces) {
+  const deck = paving(root, 0x9c9ea3),
+    tracksides = paving(root, 0x525659),
+    roadsSurface = paving(root, 0x656361),
+    center = paving(root, 0xbab7ab);
+  const bars = group(root);
+  const parkingPads = group(root);
+  for (const p of parking) {
+    slab(parkingPads, 0x787673, p, 3.012);
+  }
+  bake(parkingPads, false);
+  for (const [w, path] of roads) {
+    roadsSurface.band(path, w, 3.018);
+    if (w > 6)
+      for (const k of [-1, 1])
+        center.band(path, 0.16, 3.022, k * (w / 2 - 0.3));
+  }
+  const cars = [];
+  for (const way of parkingLanes) {
+    roadsSurface.band(way, 5.4, 3.016);
+    const [x, z] = way[0],
+      [X, Z] = way.at(-1);
+    const len = Math.hypot(X - x, Z - z);
+    const u = (X - x) / len,
+      v = (Z - z) / len;
+    for (let m = 1.5; m < len; m += 3.55) {
+      if (random() < 0.32) continue;
+      const k = random() < 0.5 ? 5.1 : -5.1;
+      cars.push([x + u * m - v * k, z + v * m + u * k, Math.atan2(-v, u)]);
+    }
+  }
+  for (const path of tracks) {
+    deck.band(path, 3.05, 14.35);
+    for (const k of [-1, 1]) tracksides.band(path, 0.29, 14.42, k * 1.17);
+    let progress = 12;
+    for (let j = 1; j < path.length; j++) {
+      const [x, z] = path[j - 1],
+        [X, Z] = path[j];
+      const len = Math.hypot(X - x, Z - z),
+        yaw = Math.atan2(X - x, Z - z);
+      const a = group(bars, (X + x) * 0.5, 0, (Z + z) * 0.5);
+      a.rotation.y = yaw;
+      box(a, 0x8a9395, 0, 13.69, 0, 2.57, 1.22, len + 0.16);
+      for (; progress < len; progress += 31) {
+        const t = progress - len * 0.5;
+        box(a, 0x8b8f8f, 0, 7.96, t, 1.31, 10.21, 1.46);
+        box(a, 0xb7b7b4, 0, 12.74, t, 2.54, 1.29, 2.87);
+      }
+      progress -= len;
+    }
+  }
+  // Multi-level garage inside the terminal loop, with a central opening.
+  const garage = group(bars, -1010, 0, 410);
+  for (let i = 0; i < 6; i++) {
+    const floor = 3 + i * 3.36;
+    for (let j = 0; j < 18; j++) {
+      const t = (j * Math.PI) / 9;
+      const sector = group(garage, 106 * Math.sin(t), floor, 106 * Math.cos(t));
+      sector.rotation.y = t;
+      box(sector, 0xa5a39d, 0, 3.06, 0, 46, 0.66, 51);
+      box(sector, 0x494e4f, 0, 1.53, 0, 41, 3.06, 46);
+      for (let k = -2; k <= 2; k++)
+        box(sector, 0xb7b6b2, 8.7 * k, 1.58, 24.3, 0.72, 3.15, 2.5);
+      if (!i)
+        obstacle(
+          -1010 + 106 * Math.sin(t),
+          410 + 106 * Math.cos(t),
+          45,
+          48,
+          23.4,
+        );
+      if (i === 5)
+        for (let k = -6; k <= 6; k++) {
+          if (random() < 0.18) continue;
+          cars.push([
+            -1010 + 123 * Math.sin(t + k * 0.023),
+            410 + 123 * Math.cos(t + k * 0.023),
+            t + k * 0.023,
+            23.2,
+          ]);
+        }
+    }
+  }
+  const carMaterial = new T.MeshLambertMaterial();
+  const carsBody = new T.InstancedMesh(
+    new T.BoxGeometry(1.83, 0.83, 4.29),
+    carMaterial,
+    cars.length,
+  );
+  const tops = new T.InstancedMesh(
+    new T.BoxGeometry(1.67, 0.47, 2.49),
+    new T.MeshLambertMaterial({ color: 0x3d484f }),
+    cars.length,
+  );
+  const temp = new T.Object3D(),
+    palette = [
+      0xe1ded6, 0x373e46, 0xb2b7b7, 0x526d84, 0x393b40, 0xeaeaea, 0x97423a,
+      0x959596,
+    ];
+  cars.forEach(([x, z, yaw, h = 3.05], i) => {
+    temp.position.set(x, h + 0.52, z);
+    temp.rotation.y = yaw;
+    temp.updateMatrix();
+    carsBody.setMatrixAt(i, temp.matrix);
+    carsBody.setColorAt(
+      i,
+      new T.Color(palette[Math.floor(random() * palette.length)]),
+    );
+    temp.position.y += 0.58;
+    temp.updateMatrix();
+    tops.setMatrixAt(i, temp.matrix);
+  });
+  detailZone(root, -1440, 0, 2180).add(carsBody, tops);
+  bake(bars, false);
+  for (const buffer of [deck, tracksides, roadsSurface, center])
+    buffer.finish();
+}
+
+function serviceFleet(root, positions) {
+  // Each group of remote gates reuses three detailed sets of service equipment.
+  const station = new T.Object3D(),
+    matrix = new T.Matrix4();
+  for (const [i, kind] of ["fuel", "tug", "catering"].entries()) {
+    const prototype = new T.Group();
+    truck(prototype, 0, 0, kind);
+    const body = bake(prototype, false);
+    const poses = positions.filter((_, n) => (n + i) % 3 === 0 || n % 8 === 2);
+    const replacements = new T.InstancedMesh(
+      body.geometry,
+      body.material,
+      poses.length,
+    );
+    poses.forEach(([x, z, h], j) => {
+      station.position.set(x, 0, z);
+      station.rotation.y = -h;
+      station.updateMatrix();
+      const dx = i === 0 ? 11 : i === 1 ? -14 : 6,
+        dz = i === 0 ? -7 : i === 1 ? -14 : -11;
+      matrix.makeRotationY(i === 1 ? 0 : -Math.PI * 0.48);
+      matrix.setPosition(dx, 0, dz);
+      matrix.premultiply(station.matrix);
+      replacements.setMatrixAt(j, matrix);
+    });
+    root.add(replacements);
+  }
+}
+
 export function airport(scene) {
   const root = group(scene);
-  const asphalt = concrete(true);
+  const surfaces = airportSurfaces();
+  const turf = slab(root, surfaces.turf, data.boundary, 3.009);
+  turf.castShadow = false;
+  accessRoads(root, surfaces);
   const skid = rubber();
-  taxiways(root, asphalt);
-  apron(root);
-  terminals(root);
+  taxiways(root, surfaces);
+  apron(root, surfaces);
+  terminals(root, surfaces);
   strips.forEach((r, i) => {
-    if (i % 2 === 0) runway(root, r, asphalt, skid);
+    if (i % 2 === 0) runway(root, r, surfaces, skid);
   });
   buildCity(scene);
   return fleet.map((a) => aircraft(scene, a));

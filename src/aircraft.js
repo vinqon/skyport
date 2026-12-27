@@ -1,3 +1,7 @@
+import { wingFinish, nacelleFinish, spoiler } from "./aircraft-panels.js";
+import { entry, stairTrim } from "./aircraft-entry.js";
+import { aircraftLights } from "./aircraft-lights.js";
+import { finishBatch, finishMaterial } from "./aircraft-finish.js";
 import * as T from "three";
 import {
   group,
@@ -119,7 +123,34 @@ function bodyShape(a) {
   ].map(([z, w, top, bottom]) => [z * d - L / 2, w, top, bottom]);
   if (a.i === 2 || a.i === 3) for (let i = 6; i < 13; i++) nose[i][2] += 0.068;
   const stations = [
-    ...nose,
+    ...nose.flatMap((pt, j) => {
+      if (j === nose.length - 1) return [pt];
+      // Monotonic Hermite tangents smooth the specular path from radome to roof.
+      const next = nose[j + 1],
+        prev = nose[Math.max(0, j - 1)],
+        after = nose[Math.min(nose.length - 1, j + 2)];
+      const span = next[0] - pt[0];
+      function interpolate(t) {
+        return [
+          mix(pt[0], next[0], t),
+          ...pt.slice(1).map((v, k) => {
+            const col = k + 1,
+              s = next[col];
+            const tangent = (p, q, r) =>
+              (q[col] - p[col]) * (r[col] - q[col]) <= 0
+                ? 0
+                : (r[col] - p[col]) / (r[0] - p[0]);
+            const m0 = j === 0 ? s - v : tangent(prev, pt, next) * span,
+              m1 = tangent(pt, next, after) * span;
+            return (
+              mix(v, s, t * t * (3 - 2 * t)) +
+              t * (1 - t) * ((1 - t) * m0 - t * m1)
+            );
+          }),
+        ];
+      }
+      return [pt, interpolate(1 / 3), interpolate(2 / 3)];
+    }),
     ...[
       [0.23, 1, 1, -1],
       [0.269, 0.99, 1, -0.965],
@@ -143,26 +174,6 @@ function bodyShape(a) {
     ];
   }
   return { stations, xyz, r, L, H, d, tall };
-}
-// A low-cost analytic sky reflection keeps painted surfaces and the windscreen
-// readable in side light, without allocating a cubemap for each parked aircraft.
-function clearcoat(material) {
-  material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      "#include <opaque_fragment>",
-      `
- vec3 raySky = inverseTransformDirection(reflect(-normalize(vViewPosition),normal), viewMatrix);
- float horizonSky=exp(-abs(raySky.y)*9.);
- float upSky=smoothstep(-.01,.065,raySky.y);
- vec3 bounceSky=mix(vec3(.13,.115,.1),vec3(.155,.341,.565),upSky);
- bounceSky=mix(bounceSky,vec3(.68,.725,.78),horizonSky);
- float grazing=pow(1.-abs(dot(normal,normalize(vViewPosition))),4.);
- outgoingLight=outgoingLight*.955 + bounceSky*(.085+grazing*.32);
- #include <opaque_fragment>
- `,
-    );
-  };
-  return material;
 }
 const liveries = new Map();
 function paint(a, { r, L, d, tall }) {
@@ -425,14 +436,12 @@ function paint(a, { r, L, d, tall }) {
       c.restore();
     }
   });
-  const material = clearcoat(
-    new T.MeshStandardMaterial({
-      map,
-      roughness: 0.321,
-      metalness: 0.133,
-      side: T.DoubleSide,
-    }),
-  );
+  const material = new T.MeshStandardMaterial({
+    map,
+    roughness: 0.321,
+    metalness: 0.133,
+    side: T.DoubleSide,
+  });
   liveries.set(a.i, material);
   return material;
 }
@@ -481,7 +490,7 @@ function glazing(g, a, { xyz, d, r, L }) {
         for (let i = 0; i < p.length; i++) {
           const src = p[i],
             dst = p[(i + 1) % p.length];
-          const div = 4;
+          const div = 5;
           const at = (u, v) =>
             point(
               [
@@ -518,18 +527,65 @@ function glazing(g, a, { xyz, d, r, L }) {
 function fuselage(g, a, simple) {
   const shape = bodyShape(a),
     { L, H, r, tall, xyz, stations } = shape;
-  const n = simple ? 14 : 72;
-  mesh(
+  const n = simple ? 14 : 96;
+  const loft = simple
+    ? stations.filter((p, i) => i >= stations.length - 10 || i % 6 === 0)
+    : stations;
+  const skin = paint(a, shape);
+  if (!simple) shape.doorSlot = new T.Vector3(1, a.deck + 1.016, -a.door);
+
+  const skinMesh = mesh(
     g,
-    grid(stations.length - 1, n, (i, j) => [
-      ...xyz(stations[i][0], (j / n - 0.5) * 2 * PI),
-      0.5 + stations[i][0] / L,
+    grid(loft.length - 1, n, (i, j) => [
+      ...xyz(loft[i][0], (j / n - 0.5) * 2 * PI),
+      0.5 + loft[i][0] / L,
       1 - j / n,
     ]),
-    paint(a, shape),
+    simple
+      ? skin
+      : finishMaterial(skin.clone(), shape, "paint", shape.doorSlot),
   );
+  // The one-millimetre radome tip approximates a pole. Orient its normals
+  // forward to prevent a radial crease from the extremely small first ring.
+  const normals = skinMesh.geometry.attributes.normal;
+  for (let j = 0; j <= n; j++) normals.setXYZ(j, 0, 0, -1);
+  const left = new T.Vector3(),
+    right = new T.Vector3();
+  for (let i = 1; i < loft.length; i++) {
+    let first = i * (n + 1),
+      last = first + n;
+    left.fromBufferAttribute(normals, first);
+    right.fromBufferAttribute(normals, last);
+    left.add(right).normalize();
+    normals.setXYZ(first, left.x, left.y, left.z);
+    normals.setXYZ(last, left.x, left.y, left.z);
+  }
   if (!simple) {
     glazing(g, a, shape);
+    const contour = [
+      [-0.18, 0.57, -0.578],
+      [-0.14, 0.801, -0.612],
+      [-0.084, 1.046, -0.612],
+      [0.028, 1.083, -0.588],
+      [0.11, 1.061, -0.615],
+      [0.155, 0.87, -0.608],
+      [0.208, 0.414, -0.591],
+    ];
+    for (const k of [-1, 1]) {
+      mesh(
+        g,
+        grid(contour.length - 1, 12, (i, j) => {
+          const [z, w, y] = contour[i],
+            theta = (PI * j) / 12;
+          return [
+            k * r * w * Math.sin(theta),
+            H + r * (y + 0.39 * Math.cos(theta)),
+            z * L,
+          ];
+        }),
+        a.color,
+      );
+    }
     const aft = group(g, 0, H + r * tall * 0.727, L * 0.5);
     revolve(
       aft,
@@ -696,10 +752,14 @@ function wing(g, animation, a, body, k, simple, tail = false) {
       grid(
         stations.length - 1,
         u.length - 1,
-        (i, j) => point(stations[i][0], u[j], dir),
+        (i, j) => [
+          ...point(stations[i][0], u[j], dir),
+          stations[i][0],
+          1 - u[j],
+        ],
         dir * k === 1,
       ),
-      dir > 0 ? 0xd6dee3 : 0xb5c0ca,
+      dir > 0 ? (!simple && !tail ? wingFinish(body, k) : 0xd6dee3) : 0xb5c0ca,
     );
   if (simple) return;
   function emboss(col, t0, t1, u0, u1, dir = 1, off = 0.012, n = 10, m = 1) {
@@ -743,6 +803,10 @@ function wing(g, animation, a, body, k, simple, tail = false) {
         5,
       );
       emboss(0x65747e, t, p, 0.538, 0.543, 1, 0.02);
+      if (n < 6)
+        animation.spoilers.push(
+          spoiler(animation.parent, k, point, t + 0.002, p - 0.002),
+        );
     }
     emboss(0x788994, t, t + 0.0011, 0.01, 0.985, 1, 0.018, 1, 24);
   }
@@ -772,8 +836,8 @@ function wing(g, animation, a, body, k, simple, tail = false) {
   label.castShadow = false;
   for (const t of [0.221, 0.286, 0.398, 0.472]) {
     const pos = point(t, 0.399, 1, 0.018);
-    cyl(g, 0x74818c, ...pos, 0.121, 0.121, 0.017, 16);
-    cyl(g, 0xd6dce3, pos[0], pos[1] + 0.011, pos[2], 0.1, 0.1, 0.014, 16);
+    cyl(g, 0x74818c, ...pos, 0.107, 0.107, 0.009, 16);
+    cyl(g, 0xd6dce3, pos[0], pos[1] + 0.007, pos[2], 0.092, 0.092, 0.007, 16);
   }
   for (const t of [0.16, 0.344, 0.56, 0.815, 0.934]) {
     for (let i = 0; i < 9; i++)
@@ -875,7 +939,7 @@ function nacelle(g, animation, a, k, simple, t, wingPoint) {
   const z = a.len * (-0.116 + (t - 0.36) * 0.283);
   const body = group(g, x, y, z);
   body.scale.setScalar(R);
-  const n = simple ? 12 : 40;
+  const n = simple ? 12 : 64;
   function shape(X, Y, Z, theta, i) {
     if (a.i === 1 && Y < -0.66) Y = -0.66 + (Y + 0.66) * 0.51;
     if (a.i === 2 && Z > 1.1) Z += 0.148 * (0.5 + 0.5 * Math.cos(16 * theta));
@@ -923,7 +987,7 @@ function nacelle(g, animation, a, k, simple, t, wingPoint) {
     );
   revolve(
     body,
-    a.color,
+    simple ? a.color : nacelleFinish(a, animation.shape),
     [
       [-1.18, 0.956],
       [-1.02, 0.99],
@@ -933,7 +997,11 @@ function nacelle(g, animation, a, k, simple, t, wingPoint) {
       [1.13, 0.865],
     ],
     n,
-    shape,
+    (x, y, z, theta, i) => [
+      ...shape(x, y, z, theta, i),
+      theta / (2 * PI),
+      (z + 1.18) / 2.31,
+    ],
   );
   revolve(
     body,
@@ -1035,6 +1103,7 @@ function nacelle(g, animation, a, k, simple, t, wingPoint) {
   }
   const fan = group(animation.parent, x, y, z);
   fan.scale.setScalar(R);
+  fan.name = k < 0 ? "engineLeft" : "engineRight";
   animation.fans.push(fan);
   const blades = [24, 26, 18, 22, 24][a.i];
   for (let i = 0; i < blades; i++) {
@@ -1179,7 +1248,7 @@ function wheel(parent, x, y, z, R, w, simple) {
     ).rotation.x = PI * 0.5;
   }
 }
-function landingGear(g, a, simple, shape) {
+function landingGear(g, a, simple, shape, lights) {
   const gear = group(g),
     legs = [];
   const { H, r, L } = shape;
@@ -1257,6 +1326,13 @@ function landingGear(g, a, simple, shape) {
             0,
           );
           tag.rotation.y = (side * PI) / 2;
+          lights?.lamp(
+            "taxiLight",
+            [0.23 * side, h, z - 0.286],
+            "warm",
+            1.145,
+            -1,
+          );
           const lamp = group(leg, 0.23 * side, h, -0.15);
           revolve(
             lamp,
@@ -1320,64 +1396,8 @@ function stairs(g, a) {
   // 1L is open only while the stairs are docked. Its frame and the swung
   // door are part of the stair assembly and leave with ground equipment.
   const frame = group(body, 0.778, y, 0);
-  const back = texture(256, 512, (c) => {
-    c.fillStyle = gradient(c, 0, 0, 0, 512, [
-      "#d2c3a1",
-      "#f9e9c9",
-      "#9c9a8b",
-      "#81796a",
-      "#302e2d",
-    ]);
-    c.fillRect(0, 0, 256, 512);
-    for (const side of [-1, 1]) {
-      c.fillStyle = "#716d62";
-      c.fillRect(side === 1 ? 191 : 0, 0, 66, 484);
-      c.fillStyle = "#413f3a";
-      c.fillRect(side === 1 ? 193 : 0, 155, 64, 216);
-      c.fillStyle = "#fff0c5";
-      c.fillRect(side === 1 ? 195 : 56, 28, 6, 294);
-    }
-    c.fillStyle = "#292d31";
-    c.fillRect(87, 81, 84, 365);
-    c.fillStyle = "#484c53";
-    c.fillRect(92, 86, 74, 364);
-    c.fillStyle = "#908578";
-    c.fillRect(111, 132, 36, 31);
-    c.fillStyle = "#fffbe8";
-    c.fillRect(92, 25, 73, 8);
-  });
-  const opening = mesh(
-    frame,
-    new T.PlaneGeometry(1.005, 2.01),
-    new T.MeshBasicMaterial({ map: back }),
-    0,
-    1.017,
-    0,
-  );
-  opening.rotation.y = -PI / 2;
-  for (const k of [-1, 1]) {
-    box(frame, 0xb2bec3, 0.015, 1.034, 0.53 * k, 0.155, 2.084, 0.07);
-    box(frame, graphite, -0.05, 1.034, 0.505 * k, 0.066, 2.06, 0.025);
-    box(frame, white, 0.041, 2.058, 0.022 * k, 0.173, 0.067, 1.068);
-    for (let i = 0; i < 5; i++)
-      box(
-        frame,
-        alloy,
-        -0.08,
-        0.226 + i * 0.363,
-        0.512 * k,
-        0.045,
-        0.052,
-        0.039,
-      );
-  }
-  box(frame, amber, -0.135, 0.024, 0, 0.155, 0.043, 1.029);
-  box(frame, white, -0.088, 1.029, -1.109, 0.127, 2.001, 0.938);
-  box(frame, 0xb6c2ca, -0.163, 1.054, -1.109, 0.055, 1.825, 0.795);
-  box(frame, rubber, -0.196, 1.337, -1.109, 0.03, 0.356, 0.278);
-  box(frame, 0x59788a, -0.213, 1.337, -1.109, 0.012, 0.295, 0.222);
-  box(frame, white, -0.201, 0.917, -1.109, 0.06, 0.092, 0.519);
-  box(frame, 0xb73626, -0.206, 1.716, -1.109, 0.022, 0.035, 0.392);
+  entry(frame, a);
+  stairTrim(body, a, n);
   // Galvanised mobile stairs: folding supports, independent chassis, handrails
   // and an upper platform that opens to port-side door 1L.
   box(body, white, 0, y - 0.084, 0, 1.684, 0.171, 2.136);
@@ -1523,7 +1543,7 @@ function stairs(g, a) {
     0,
   ).rotation.y = -PI / 2;
   shadow(body, 0, -l * 0.39, 2.73, l + 3.5);
-  bake(body);
+  finishBatch(body, { r: a.dia * 0.5, H: y, L: a.len }, "stairs");
   return s;
 }
 const parkedPrototypes = new Map();
@@ -1535,9 +1555,17 @@ export function aircraft(parent, a, simple = false) {
   }
   const g = group(parent),
     b = group(g);
-  const animation = { parent: g, flaps: [], fans: [] },
+  const animation = {
+      parent: g,
+      flaps: [],
+      fans: [],
+      spoilers: [],
+      shape: null,
+    },
     wingPairs = [];
   const shape = fuselage(b, a, simple);
+  animation.shape = shape;
+  const lights = simple ? null : aircraftLights(parent, g, shape);
   fin(b, a, shape, simple);
   for (const k of [-1, 1]) {
     const pivot = simple ? g : group(g, 0, a.deck, 0);
@@ -1548,18 +1576,48 @@ export function aircraft(parent, a, simple = false) {
     for (const t of details[a.i][2])
       nacelle(structure, animation, a, k, simple, t, wingPoint);
     if (!simple) {
-      const body = bake(structure);
-      body.material.roughness = 0.365;
-      clearcoat(body.material);
+      const tip = wingPoint(1, 0);
+      lights.lamp(
+        "navLight",
+        [tip[0] + k * 0.046, tip[1] + 0.025, tip[2] - 0.085],
+        k < 0 ? "red" : "green",
+        0.73,
+        0,
+        pivot,
+      );
+      lights.lamp(
+        "strobe",
+        [tip[0] + k * 0.078, tip[1] + 0.085, tip[2] + 0.23],
+        "white",
+        1.31,
+        0,
+        pivot,
+      );
+      const mount = wingPoint(0.18, 0);
+      const inner = wingPoint(0.165, 0),
+        outer = wingPoint(0.195, 0);
+      const pod = group(structure, ...mount);
+      pod.rotation.y = -Math.atan(
+        (outer[2] - inner[2]) / (outer[0] - inner[0]),
+      );
+      sphere(pod, 0x687782, 0, -0.012, 0.014, 0.279, 0.089, 0.158);
+      sphere(pod, 0x19262f, 0, -0.016, -0.065, 0.212, 0.078, 0.096);
+      for (const j of [-1, 1]) {
+        const x = j * 0.092;
+        sphere(pod, steel, x, -0.014, -0.147, 0.065, 0.058, 0.021);
+        sphere(pod, 0xc9dae7, x, -0.019, -0.158, 0.048, 0.041, 0.014);
+        const p = new T.Vector3(x, -0.014, -0.193)
+          .applyQuaternion(pod.quaternion)
+          .add(pod.position);
+        lights.lamp("landingLight", p.toArray(), "white", 1.49, -1, pivot);
+      }
+      finishBatch(structure, shape, "wing");
       wingPairs.push({ pivot, k });
     }
   }
-  const fixed = bake(b, !simple);
-  if (fixed) {
-    fixed.material.roughness = 0.368;
-    if (!simple) clearcoat(fixed.material);
-  }
-  const { gear, legs } = landingGear(g, a, simple, shape);
+  if (simple) bake(b, false);
+  else finishBatch(b, shape, "tail");
+  const { gear, legs } = landingGear(g, a, simple, shape, lights);
   if (simple) parkedPrototypes.set(a.i, g.clone());
   let ladder = null;
   if (!simple) {
@@ -1592,7 +1650,16 @@ export function aircraft(parent, a, simple = false) {
       a.len * 1.14,
     );
   }
-  let wingAngle = 0;
+  let wingAngle = 0,
+    spoilerAngle = 0,
+    previousAngle = 0;
+  // Update the open-door cutout before the renderer uploads the uniform.
+  if (ladder) {
+    const skin = b.children.find((child) => child.isMesh && child.material.map);
+    skin.onBeforeRender = () => {
+      shape.doorSlot.x = ladder.visible ? 1 : 0;
+    };
+  }
   return {
     g,
     gear,
@@ -1620,7 +1687,28 @@ export function aircraft(parent, a, simple = false) {
         flap.rotation.x = flapPos * 0.227;
         flap.scale.z = flapPos / 3;
       }
-      for (const fan of animation.fans) fan.rotation.z = angle;
+      const delta = (angle - previousAngle + 2 * PI) % (2 * PI);
+      previousAngle = angle;
+      const systems = f?.systems;
+      const spoilerTarget = systems?.spoilers ? (f.ground ? 0.976 : 0.545) : 0;
+      spoilerAngle = f ? mix(spoilerAngle, spoilerTarget, 0.162) : 0;
+      for (const { panel, axle, k } of animation.spoilers) {
+        const assist =
+          f && !f.ground ? Math.max(0, (f.rollRate || 0) * k) * 0.71 : 0;
+        const deflection = spoilerAngle + assist;
+        panel.visible = deflection > 0.022;
+        panel.quaternion.setFromAxisAngle(axle, -deflection);
+      }
+      for (const fan of animation.fans) {
+        const progress =
+          fan.name === "engineLeft" ? systems?.spoolLeft : systems?.spoolRight;
+        const enabled = systems?.[fan.name] !== false;
+        const scale = progress ?? (enabled ? 1 : 0);
+        fan.rotation.z = f
+          ? (fan.rotation.z + delta * scale) % (PI * 2)
+          : angle;
+      }
+      lights?.update(f);
     },
   };
 }

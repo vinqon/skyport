@@ -7,7 +7,9 @@ const b = await chromium.launch({
   args: [
     "--use-mock-keychain",
     "--password-store=basic",
-    "--enable-unsafe-swiftshader",
+    ...(process.platform === "darwin"
+      ? ["--enable-gpu", "--use-angle=metal"]
+      : ["--enable-unsafe-swiftshader"]),
     "--disable-background-networking",
   ],
 });

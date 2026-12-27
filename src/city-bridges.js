@@ -1,6 +1,6 @@
 import { box, group, rod, bake, cyl, rng } from "./mesh.js";
 import { obstacle } from "./world.js";
-const red = 0xc74b24,
+const red = 0xb73d20,
   steel = 0x82939f,
   road = 0x49525a,
   concrete = 0xa3a4a4,
@@ -117,6 +117,36 @@ function suspension(scene, x, z, X, Z, golden) {
             1.4,
           );
       }
+      if (golden) {
+        for (const edge of [-1, 1])
+          for (let j = 0; j < 5; j++) {
+            const h = (top - 7) / 5;
+            for (const r of [-1, 1]) {
+              box(
+                g,
+                0x892212,
+                a + r * (3.8 - 0.335 * j),
+                7 + h * (j + 0.5),
+                s + edge * (3.9 - 0.43 * j),
+                0.42,
+                h,
+                0.53,
+              );
+              box(
+                g,
+                0xda4e29,
+                a + r * 1.8,
+                7 + h * (j + 0.5),
+                s + edge * (6 - 0.5 * j),
+                0.48,
+                h,
+                0.53,
+              );
+            }
+            box(g, 0x912b1b, a, 7 + h * j, s, 8.18 - 0.67 * j, 0.45, 12.4 - j);
+          }
+        box(g, 0x912b1b, a, top + 0.15, s, 5.5, 0.32, 8.3);
+      }
       box(g, white, a, top + 0.28, s, 0.72, 0.62, 0.72);
       hazard(s, 0, top, 11, 14, a);
     }
@@ -124,7 +154,11 @@ function suspension(scene, x, z, X, Z, golden) {
       for (const h of [22, 54, 100, 131, 162, 192, 219]) {
         box(g, col, 0, h, s, w * 2, 6, 6);
         box(g, col, 0, h + 3, s, w * 2, 1.1, 8);
-        box(g, col, 0, h - 3, s, w * 2, 1.1, 8);
+        box(g, 0x8d2418, 0, h - 3, s, w * 2, 1.1, 8);
+        for (const k of [-1, 1])
+          for (let j = -6; j < 7; j += 3) {
+            box(g, 0x8d2418, j, h, s + 3 * k, 0.37, 5, 0.22);
+          }
         hazard(s, h - 4, h + 4, 28, 14);
       }
     } else {

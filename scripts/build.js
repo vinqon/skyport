@@ -6,7 +6,7 @@ const bundle = await build({
   bundle: true,
   minify: true,
   write: false,
-  loader: { ".png": "dataurl" },
+  loader: { ".jpg": "dataurl", ".png": "dataurl" },
   target: "es2022",
   plugins: [
     {
