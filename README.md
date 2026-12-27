@@ -1,8 +1,14 @@
 # Skyport · 加州飞行
 
+**简体中文** · **[English guide](README.en.md)** · [Play in English or Chinese](https://vinqon.github.io/skyport/)
+
+Fly five airliners from San Francisco to 23 destinations in California and Nevada. Press **Shift + Enter** to start in the air. The globe menu switches between English and Simplified Chinese without interrupting your flight.
+
 **[▶ 在浏览器里飞一圈](https://vinqon.github.io/skyport/)**　·　[操作说明](#选一种开局)　·　[离线运行](#离线运行)　·　[数据来源与署名](SOURCES.md)
 
 Skyport 是一款可在电脑浏览器里玩的第一人称飞行游戏。你可以走上舷梯，自己从旧金山机位滑向跑道，也可以直接从湾区上空接手飞机。选择五款客机中的一款，穿越金门海峡、内华达山脉或南加州海岸，在 23 座机场之间选择到达目的地。
+
+**切换语言**　右上角地球菜单可选择「自动 / Auto」「简体中文」或「English」。自动模式跟随浏览器首选语言，中文环境使用简体中文，其他环境默认英文。飞行中可以随时切换，当前飞机、目的地和飞行进度都会保留。浏览器允许本地存储时会记住手动选择。网站和本地离线文件可能分别保存偏好。
 
 [![游戏实机画面，旧金山机坪的日落](previews/welcome.jpg)](https://vinqon.github.io/skyport/)
 
@@ -120,7 +126,7 @@ npm run build
 
 ## 驾驶舱实操
 
-波音 787-9 支持按 Y 折叠和展开抬头显示器。主仪表供电后打开 FD 飞行指引可以显示数据。将鼠标停在开关或旋钮上可以看中文说明。开关单击切换，旋钮用滚轮、上下拖动或左键增加、右键减少。调整速度、航向、高度或垂直速度时，按住 Shift 可一次调十格。按 1 回到前视，Esc 从局部视角退回前视。
+波音 787-9 支持按 Y 折叠和展开抬头显示器。主仪表供电后打开 FD 飞行指引可以显示数据。将鼠标停在开关或旋钮上可以看当前语言的说明。开关单击切换，旋钮用滚轮、上下拖动或左键增加、右键减少。调整速度、航向、高度或垂直速度时，按住 Shift 可一次调十格。按 1 回到前视，Esc 从局部视角退回前视。
 
 | 按键 | 可以操作的设备 |
 |---|---|
@@ -192,7 +198,7 @@ npm test
 npm run build
 ```
 
-浏览器测试会把截图写入 `cache/`，首次测试前先创建这个本地目录。完成静态构建后，`node tests/pages.js` 会自动在回环地址的临时端口检查加载、起飞和跨区域影像，测试结束自动关闭。离线版浏览器飞行检查用 `node tests/smoke.js`，驾驶舱点击和拖动检查用 `node tests/panels.js`，需要 Playwright 对应的 Chromium 或通过 `HEADLESS_SHELL` 指定可执行文件。截图写入 cache/。区域航图、离线访问和二十三座机场的进近检查用 `node tests/atlas.js`。用 `node tests/routes.js` 驱动从滑行到落地的十三次完整浏览器飞行。用 `node tests/visits.js` 验证地标切换、返回驾驶和离线运行。用 `node tests/sky.js` 检查云层切换和观景点，用 `node tests/inspection.js` 检查五款客机的 40 个机坪近景以及空中返回驾驶。用 `node tests/tablet.js` 和 `node tests/rain.js` 验证资料板、雨刷和天气切换。用 `node tests/play.js` 验证快捷起飞、撞水、重播和倒回。用 `node tests/landing.js` 检查干湿跑道着陆回放、视角切换和改平。用 `node tests/light.js` 验证三种时段、机坪、空中夜景和圣迭戈进近。长航线测试版本只给模拟器发送操纵输入，在关键阶段绘制画面，中间跳过部分渲染。单元与场景测试覆盖五款飞机与二十三座机场，包括115 种跑道出发后的连续飞行组合、高空爬升、失速和接地事故。
+浏览器测试会把截图写入 `cache/`，首次测试前先创建这个本地目录。完成静态构建后，`node tests/pages.js` 会自动在回环地址的临时端口检查加载、起飞和跨区域影像，测试结束自动关闭。离线版浏览器飞行检查用 `node tests/smoke.js`，驾驶舱点击和拖动检查用 `node tests/panels.js`，需要 Playwright 对应的 Chromium 或通过 `HEADLESS_SHELL` 指定可执行文件。截图写入 cache/。区域航图、离线访问和二十三座机场的进近检查用 `node tests/atlas.js`。用 `node tests/routes.js` 驱动从滑行到落地的十三次完整浏览器飞行。用 `node tests/visits.js` 验证地标切换、返回驾驶和离线运行。用 `node tests/sky.js` 检查云层切换和观景点，用 `node tests/inspection.js` 检查五款客机的 40 个机坪近景以及空中返回驾驶。用 `node tests/tablet.js` 和 `node tests/rain.js` 验证资料板、雨刷和天气切换。用 `node tests/play.js` 验证快捷起飞、撞水、重播和倒回。用 `node tests/landing.js` 检查干湿跑道着陆回放、视角切换和改平。用 `node tests/light.js` 验证三种时段、机坪、空中夜景和圣迭戈进近。用 `node tests/languages.js` 检查自动识别、语言切换与偏好保存。长航线测试版本只给模拟器发送操纵输入，在关键阶段绘制画面，中间跳过部分渲染。单元与场景测试覆盖五款飞机与二十三座机场，包括115 种跑道出发后的连续飞行组合、高空爬升、失速和接地事故。
 
 地图来源、生成方式与许可见 [SOURCES.md](SOURCES.md)。
 

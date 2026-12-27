@@ -1,3 +1,4 @@
+import { tr, bindShell } from "./i18n.js";
 import { impactSequence } from "./impact.js";
 import { recover } from "./flight.js";
 let impact;
@@ -147,8 +148,10 @@ function resize() {
   camera.aspect = W / H;
   camera.updateProjectionMatrix();
 }
-function notify(text, seconds = 3) {
-  $("toast").textContent = text;
+let currentNotice;
+function notify(message, seconds = 3) {
+  currentNotice = message;
+  $("toast").textContent = message();
   $("toast").hidden = false;
   notice = elapsed + seconds;
 }
@@ -188,7 +191,7 @@ function changeView(n) {
   station(0);
   look = tilt = 0;
   zoom = 1;
-  $("viewName").textContent = views[view];
+  $("viewName").textContent = tr(views[view]);
   render.shadowMap.needsUpdate = true;
 }
 function position(i, start = false) {
@@ -221,7 +224,7 @@ function position(i, start = false) {
     ? { x: a.x + 19, z: a.z + 26, h: -0.82, pitch: 0.115 }
     : { x, z: z + 3.2, h: 0, pitch: 0.17 };
   $("tips").hidden = $("fleet").hidden = false;
-  $("place").textContent = "KSFO　旧金山国际机场";
+  $("place").textContent = tr("KSFO　旧金山国际机场");
   $("near").hidden = $("flight").hidden = $("toast").hidden = true;
   camera.up.set(0, 1, 0);
   camera.fov = 60;
@@ -241,7 +244,7 @@ function cityFlight(site = "city") {
       z,
       y: destination.y + 518,
       h: Math.atan2(X - x, z - Z),
-      label: fieldNames[destination.code] + "机场",
+      label: fieldNames[destination.code],
     };
   } else if (site === "drop") target = chartState.pin();
   const { x, z, h, label } = target;
@@ -260,7 +263,13 @@ function cityFlight(site = "city") {
   f.power = f.throttle = 0.26;
   engage(f, "hold");
   changeView(1);
-  notify(label + "　·　已保持平飞，按 A 或 D 接管", 2.6);
+  notify(
+    () =>
+      tr(label) +
+      (site === "terminal" ? tr("机场") : "") +
+      tr("　·　已保持平飞，按 A 或 D 接管"),
+    2.6,
+  );
 }
 function quickStart(airborne = false) {
   const a =
@@ -301,7 +310,7 @@ function quickStart(airborne = false) {
   engage(f, "hold");
   nav = null;
   changeView(1);
-  notify("已在湾区上空　·　方向键接管，空格辅助改平　·　1 驾驶舱", 5);
+  notify(() => tr("已在湾区上空　·　方向键接管，空格辅助改平　·　1 驾驶舱"), 5);
 }
 function watchImpact() {
   show("");
@@ -337,7 +346,7 @@ function rewind() {
     (flight.stall || flight.vs < -12 || Math.abs(flight.bank) > 0.8)
   )
     recover(flight);
-  notify("已回到撞击前　·　方向键接管，空格辅助改平", 4);
+  notify(() => tr("已回到撞击前　·　方向键接管，空格辅助改平"), 4);
 }
 function beginTour() {
   if (
@@ -348,16 +357,20 @@ function beginTour() {
     Math.abs(nav.t) > 5 ||
     nav.sRunway > 600
   ) {
-    notify("先从机位滑到 28R，或按 Enter 直接上跑道，再按 T 自动起飞", 4);
+    notify(
+      () => tr("先从机位滑到 28R，或按 Enter 直接上跑道，再按 T 自动起飞"),
+      4,
+    );
     return;
   }
   flight.departure = destinations[0];
   flight.r = destination;
   flight.tour = true;
   notify(
-    "自动飞往" +
-      fieldNames[destination.code] +
-      "　·　V 加速　·　方向键可随时接管",
+    () =>
+      tr("自动飞往") +
+      tr(fieldNames[destination.code]) +
+      tr("　·　V 加速　·　方向键可随时接管"),
     5,
   );
 }
@@ -405,21 +418,29 @@ function board(a, mode = "stand", cold = false) {
       beacon: false,
     });
     station(2);
-    notify("冷舱练习　·　先合上 BATTERY，再分别启动 ENG L 和 ENG R", 6);
+    notify(
+      () => tr("冷舱练习　·　先合上 BATTERY，再分别启动 ENG L 和 ENG R"),
+      6,
+    );
     return;
   }
   if (mode === "stand")
-    notify("机位 N0" + (a.i + 1) + "　·　经 C、C2 滑向 28R　·　R 查看全程", 3);
+    notify(
+      () =>
+        tr("机位 N0") + (a.i + 1) + tr("　·　经 C、C2 滑向 28R　·　R 查看全程"),
+      3,
+    );
   else if (mode === "final")
     notify(
-      "已对准 " +
+      () =>
+        tr("已对准 ") +
         destination.code +
         " " +
         destination.id +
-        "　·　按 P 自动进近，或手动控制下降率",
+        tr("　·　按 P 自动进近，或手动控制下降率"),
       5,
     );
-  else notify("起飞襟翼 1 已设置　·　松刹车后按住 W 加到全推力");
+  else notify(() => tr("起飞襟翼 1 已设置　·　松刹车后按住 W 加到全推力"));
 }
 function walk(dt) {
   const speed = (held("ShiftLeft") || held("ShiftRight") ? 7.4 : 2.8) * dt;
@@ -470,7 +491,7 @@ function walk(dt) {
   $("near").hidden = !near;
   if (near && $("near").dataset.i != String(near.i)) {
     $("near").dataset.i = near.i;
-    $("near").innerHTML = "<kbd>E</kbd> 登机　" + near.name;
+    $("near").innerHTML = tr("<kbd>E</kbd> 登机　") + near.name;
   }
   camera.position.set(
     player.x,
@@ -506,7 +527,7 @@ function fly(dt) {
     f.tour = false;
     engage(f, "");
     rate = 1;
-    notify("已切换到手动驾驶", 1.5);
+    notify(() => tr("已切换到手动驾驶"), 1.5);
   }
   f.wet = weather.value === 3;
   acc += dt * rate;
@@ -602,13 +623,13 @@ function action(code) {
   }
   if (code === "BracketRight" && !panel) {
     changeTime(timeSlot() + 1);
-    $("timeMode").textContent = cycle[timeSlot()];
+    $("timeMode").textContent = tr(cycle[timeSlot()]);
     render.shadowMap.needsUpdate = true;
     return;
   }
   if (code === "KeyK" && !panel) {
     weather.value = (weather.value + 1) % conditions.length;
-    $("clouds").lastElementChild.textContent = conditions[weather.value];
+    $("clouds").lastElementChild.textContent = tr(conditions[weather.value]);
     return;
   }
   if (visits?.key(code)) return;
@@ -669,7 +690,7 @@ function action(code) {
   if (code === "Space" && !f.ground) {
     rate = 1;
     recover(f);
-    notify("正在辅助改平　·　方向键可随时接管", 2);
+    notify(() => tr("正在辅助改平　·　方向键可随时接管"), 2);
     return;
   }
   if (code === "KeyH" || code === "KeyP") f.recovering = false;
@@ -677,7 +698,7 @@ function action(code) {
     f.tour = false;
     engage(f, "");
     rate = 1;
-    notify("已接管飞机");
+    notify(() => tr("已接管飞机"));
     return;
   }
   if (code === "BracketLeft") {
@@ -706,22 +727,26 @@ function action(code) {
     case "KeyB":
       if (f.ground && f.speed < 1.5) {
         turn(f, "park");
-        notify(f.park ? "已设置停机刹车" : "已松开停机刹车");
+        notify(() => (f.park ? tr("已设置停机刹车") : tr("已松开停机刹车")));
       }
       break;
     case "KeyR":
       if (nav) expanded = !expanded;
-      else notify("滑行图在地面出发时可用");
+      else notify(() => tr("滑行图在地面出发时可用"));
       break;
     case "KeyN":
       guideVisible = !guideVisible;
-      notify(guideVisible ? "已显示地面引导" : "已隐藏地面引导");
+      notify(() =>
+        guideVisible ? tr("已显示地面引导") : tr("已隐藏地面引导"),
+      );
       break;
     case "KeyI":
       if (f.ground && nav && !nav.onStrip) {
         f.taxiAssist = !f.taxiAssist;
-        notify(
-          f.taxiAssist ? "滑行限速已开启" : "已切换为手动推力，注意滑行速度",
+        notify(() =>
+          f.taxiAssist
+            ? tr("滑行限速已开启")
+            : tr("已切换为手动推力，注意滑行速度"),
         );
       }
       break;
@@ -731,34 +756,38 @@ function action(code) {
     case "KeyG":
       if (!f.ground && f.autopilot !== "app") {
         f.gear = !f.gear;
-        notify(f.gear ? "正在放下起落架" : "正在收起起落架");
+        notify(() => (f.gear ? tr("正在放下起落架") : tr("正在收起起落架")));
       }
       break;
     case "KeyF":
       if (f.autopilot === "app") {
-        notify("自动进近正在控制襟翼");
+        notify(() => tr("自动进近正在控制襟翼"));
         break;
       }
       f.flaps = (f.flaps + 1) % 4;
-      notify("襟翼 " + f.flaps);
+      notify(() => tr("襟翼 ") + f.flaps);
       break;
     case "KeyV":
       rate = rate >= (f.tour ? 16 : 4) ? 1 : rate * 2;
-      notify("模拟速度 ×" + rate);
+      notify(() => tr("模拟速度 ×") + rate);
       break;
     case "KeyH":
       if (f.ground || !f.systems.bus) {
-        notify("自动驾驶需要离地并接通电源");
+        notify(() => tr("自动驾驶需要离地并接通电源"));
         break;
       }
       engage(f, f.autopilot ? "" : "hold");
-      notify(f.autopilot ? "自动驾驶已接通，按面板设定飞行" : "已改为手动控制");
+      notify(() =>
+        f.autopilot
+          ? tr("自动驾驶已接通，按面板设定飞行")
+          : tr("已改为手动控制"),
+      );
       break;
     case "KeyP": {
       if (f.ground || !f.systems.bus) break;
       if (f.autopilot === "app") {
         engage(f, "");
-        notify("已改为手动控制");
+        notify(() => tr("已改为手动控制"));
         break;
       }
       const { s, t, angle, glide } = approachData(f);
@@ -770,9 +799,13 @@ function action(code) {
         Math.abs(f.y - f.r.y - glide) < Math.max(70, -s * 0.07)
       ) {
         engage(f, "app");
-        notify("自动进近已接通，操作方向或推力可随时接管");
+        notify(() => tr("自动进近已接通，操作方向或推力可随时接管"));
       } else
-        notify("请先对准目标跑道并接近下滑线，或按 L 从最后 8 公里开始练习", 5);
+        notify(
+          () =>
+            tr("请先对准目标跑道并接近下滑线，或按 L 从最后 8 公里开始练习"),
+          5,
+        );
       break;
     }
     case "KeyJ":
@@ -807,13 +840,22 @@ function path(points, stroke, width) {
   c.lineWidth = width;
   c.stroke();
 }
+// Reserve the space actually used by translated buttons and the aircraft name.
+let headingCenter = 0,
+  headingRadius = 0;
+function measureHeading() {
+  const left = $("brand").getBoundingClientRect().right + 24;
+  const right =
+    document.querySelector("header .row:last-child").getBoundingClientRect()
+      .left - 24;
+  headingRadius = Math.min(162, (right - left) / 2);
+  headingCenter = clamp(W / 2, left + headingRadius, right - headingRadius);
+}
 function compass(h) {
-  if (W < 945) return;
+  if (W < 945 || headingRadius < 49) return;
   c.save();
-  // Keep the heading clear of the view and weather buttons on laptop screens.
-  const margin = flight && W < 1220 ? 0.402 : flight && W < 1400 ? 0.443 : 0.5;
-  c.translate(W * margin, W <= 1050 ? 18 : 28);
-  const radius = W < 1220 ? 106 : W < 1400 ? 130 : 162;
+  c.translate(headingCenter, W <= 1050 ? 18 : 28);
+  const radius = headingRadius;
   c.shadowColor = "#11243399";
   c.shadowBlur = 5;
   let deg = h / rad;
@@ -908,9 +950,9 @@ function drawStands() {
       y = (H * (1 - v.y)) / 2;
     c.save();
     c.translate(x, y);
-    pill(-42, -14, 84, 28, 14, "#ffd17a");
+    pill(-49, -14, 98, 28, 14, "#ffd17a");
     drawText(
-      "登机 " + Math.round(p.d) + " m",
+      tr("登机 ") + Math.round(p.d) + " m",
       0,
       5,
       13,
@@ -1013,25 +1055,27 @@ function drawFlight(f) {
   let line = f.ground
     ? f.landed
       ? f.speed < 1
-        ? "降落完成　·　接地 " + f.landed.vs.toFixed(2) + " m/s　　J 返回机坪"
-        : "按住空格刹车　·　X 反推"
+        ? tr("降落完成　·　接地 ") +
+          f.landed.vs.toFixed(2) +
+          tr(" m/s　　J 返回机坪")
+        : tr("按住空格刹车　·　X 反推")
       : v < vr
         ? instruction(f, nav, routes[a.i])
-        : "按 ↓ 抬头到 10°，然后松开"
+        : tr("按 ↓ 抬头到 10°，然后松开")
     : f.autopilot === "app"
-      ? "自动进近　" + f.r.code + " " + f.r.id
+      ? tr("自动进近　") + f.r.code + " " + f.r.id
       : f.autopilot
-        ? "自动保持高度和航向"
+        ? tr("自动保持高度和航向")
         : f.stall
-          ? "失速　·　按 ↑ 压低机头"
+          ? tr("失速　·　按 ↑ 压低机头")
           : f.mach > a.mmo || v > 350
-            ? "超速　·　S 减小推力"
+            ? tr("超速　·　S 减小推力")
             : f.gear && f.vs > 1 && f.agl > 30
-              ? "G 收起起落架"
+              ? tr("G 收起起落架")
               : f.flaps && v > 202
-                ? "F 循环收回襟翼至 0"
+                ? tr("F 循环收回襟翼至 0")
                 : f.vs < 0 && f.agl < 450 && !f.gear
-                  ? "G 放下起落架"
+                  ? tr("G 放下起落架")
                   : f.r.code +
                     " " +
                     f.r.id +
@@ -1048,93 +1092,102 @@ function drawFlight(f) {
   )
     line +=
       destination === destinations[0]
-        ? "　·　T 自动起飞环飞"
-        : "　·　T 飞往" + fieldNames[destination.code];
+        ? tr("　·　T 自动起飞环飞")
+        : tr("　·　T 飞往") + tr(fieldNames[destination.code]);
   if (f.tour && !f.landed && f.autopilot !== "app")
     line =
-      fieldNames[f.r.code] +
-      (f.r === destinations[0] ? "环飞" : " " + f.r.id) +
+      tr(fieldNames[f.r.code]) +
+      (f.r === destinations[0] ? tr("环飞") : " " + f.r.id) +
       "　·　" +
       legTitle(f) +
-      "　·　V 加速";
+      tr("　·　V 加速");
   if (f.landed && f.landed.hard && f.speed < 1)
-    line = "重着陆　·　接地 " + f.landed.vs.toFixed(2) + " m/s　·　J 返回机坪";
+    line =
+      tr("重着陆　·　接地 ") +
+      f.landed.vs.toFixed(2) +
+      tr(" m/s　·　J 返回机坪");
   if (!f.tour && !f.ground && f.y > 10500 && !f.stall)
     line =
-      "高空稀薄空气　·　可用推力 " +
+      tr("高空稀薄空气　·　可用推力 ") +
       Math.round(100 * f.available) +
-      "%　·　注意空速";
+      tr("%　·　注意空速");
   if (!f.ground && f.vs < 0 && f.agl < 150 && !f.autopilot && !f.stall)
     line =
-      "离地 " +
+      tr("离地 ") +
       Math.round(f.agl) +
-      " m　·　下降 " +
+      tr(" m　·　下降 ") +
       (-f.vs).toFixed(1) +
-      " m/s　·　拉平减速";
+      tr(" m/s　·　拉平减速");
   if (!f.ground && f.gearPos > 0.1 && v > 255 && !f.stall)
-    line = "起落架超速　·　按 G 收起";
+    line = tr("起落架超速　·　按 G 收起");
   if (!f.ground && f.flaps > 0 && v > [0, 238, 215, 185][f.flaps] && !f.stall)
-    line = "襟翼超速　·　按 F 循环至 0";
-  if (!f.ground && f.mach > a.mmo) line = "超速　·　按 S 减小推力";
+    line = tr("襟翼超速　·　按 F 循环至 0");
+  if (!f.ground && f.mach > a.mmo) line = tr("超速　·　按 S 减小推力");
   if (f.landed && !f.park) {
     line =
-      (f.wet ? "湿跑道" : "干跑道") +
+      (f.wet ? tr("湿跑道") : tr("干跑道")) +
       "　·　" +
-      (f.gripLimited ? "抓地力受限" : f.brake ? "制动中" : "空格刹车") +
-      "　·　滑跑 " +
+      (f.gripLimited
+        ? tr("抓地力受限")
+        : f.brake
+          ? tr("制动中")
+          : tr("空格刹车")) +
+      tr("　·　滑跑 ") +
       Math.round(f.landed.roll) +
-      " m　·　剩余 " +
+      tr(" m　·　剩余 ") +
       Math.round(f.landed.remaining) +
       " m";
   }
-  if (f.wet && !f.ground && f.autopilot === "app") line += "　·　湿跑道";
+  if (f.wet && !f.ground && f.autopilot === "app") line += tr("　·　湿跑道");
   if (f.landed && f.park)
     line =
-      fieldNames[f.landed.runway.code] +
+      tr(fieldNames[f.landed.runway.code]) +
       "　·　" +
-      (f.landed.hard ? "重着陆" : "已停稳") +
+      (f.landed.hard ? tr("重着陆") : tr("已停稳")) +
       "　·　" +
       (f.distance / 1000).toFixed(1) +
-      " 公里　·　接地 " +
+      tr(" 公里　·　接地 ") +
       f.landed.vs.toFixed(2) +
       " m/s　·　" +
-      (f.landed.wet ? "湿" : "干") +
-      "地滑跑 " +
+      (f.landed.wet ? tr("湿") : tr("干")) +
+      tr("地滑跑 ") +
       Math.round(f.landed.roll) +
-      " m　·　J 返回机坪";
+      tr(" m　·　J 返回机坪");
   if (f.landed?.outside)
     line = f.park
-      ? "场外停稳　·　J 返回机坪"
-      : "驶离跑道　·　空格刹车，避开障碍物";
+      ? tr("场外停稳　·　J 返回机坪")
+      : tr("驶离跑道　·　空格刹车，避开障碍物");
   if (f.ground && !f.landed && f.offPavement > 12)
-    line = "驶离铺装道面　·　减速转回滑行道";
+    line = tr("驶离铺装道面　·　减速转回滑行道");
   if (f.warning)
-    line = f.ground ? f.warning : f.warning + "　·　空格辅助改平，或手动调整";
+    line = f.ground
+      ? tr(f.warning)
+      : tr(f.warning) + tr("　·　空格辅助改平，或手动调整");
   if (f.recovering)
     line =
-      "辅助改平中　·　" +
-      (f.stall ? "降低迎角，恢复空速" : "扶正机翼，稳定高度");
+      tr("辅助改平中　·　") +
+      (f.stall ? tr("降低迎角，恢复空速") : tr("扶正机翼，稳定高度"));
   $("flight").textContent = (rate !== 1 ? "×" + rate + "　" : "") + line;
   if (f.park && f.ground && !f.systems.bus)
-    $("flight").textContent = "无供电　·　按 0 查看顶板，接通 BATTERY";
+    $("flight").textContent = tr("无供电　·　按 0 查看顶板，接通 BATTERY");
   else if (
     f.ground &&
     Math.min(f.systems.spoolLeft, f.systems.spoolRight) < 0.985
   )
     $("flight").textContent =
-      "按 0 查看顶板　·　左发 " +
+      tr("按 0 查看顶板　·　左发 ") +
       Math.round(f.systems.spoolLeft * 100) +
-      "%　右发 " +
+      tr("%　右发 ") +
       Math.round(f.systems.spoolRight * 100) +
       "%";
   if (focus) return;
   const value = [
-    [f.ground ? "地速" : "空速", v, "kt"],
-    ["高度", Math.round(f.y * ft), "ft"],
-    ["推力", Math.round(f.throttle * 100), "%"],
+    [f.ground ? tr("地速") : tr("空速"), v, "kt"],
+    [tr("高度"), Math.round(f.y * ft), "ft"],
+    [tr("推力"), Math.round(f.throttle * 100), "%"],
     nav && !nav.onStrip
-      ? ["转向", Math.round(f.steering * 100), "%"]
-      : ["俯仰", (f.pitch / rad).toFixed(1), "°"],
+      ? [tr("转向"), Math.round(f.steering * 100), "%"]
+      : [tr("俯仰"), (f.pitch / rad).toFixed(1), "°"],
   ];
   for (let i = 0; i < 4; i++) {
     const x = i % 2 ? W - 87 : 16,
@@ -1155,9 +1208,10 @@ function drawFlight(f) {
     if (view || expanded) taxiMap(c, W, H, f, nav, routes[a.i], expanded);
     if (view && !expanded && W > 800) {
       const status =
-        (f.taxiAssist ? "滑行限速 15 节" : "手动推力") + "   ·   R 滑行图";
-      pill(W - 216, H - 55, 195, 34);
-      drawText(status, W - 118, H - 33, 13, "#fff", "center", "Arial");
+        (f.taxiAssist ? tr("滑行限速 15 节") : tr("手动推力")) +
+        tr("   ·   R 滑行图");
+      pill(W - 246, H - 55, 225, 34);
+      drawText(status, W - 134, H - 33, 13, "#fff", "center", "Arial");
     }
   }
   if (view && !f.ground) {
@@ -1179,7 +1233,11 @@ function drawFlight(f) {
     );
   }
 }
-function show(name) {
+function show(name, savedChart) {
+  const owner = name
+    ? document.querySelector("#screen article")
+    : document.body;
+  if ($("languageBox").parentNode !== owner) owner.append($("languageBox"));
   panel = name;
   releasePointer();
   key.clear();
@@ -1215,97 +1273,108 @@ function show(name) {
   let html = "";
   if (name === "help") {
     html =
-      title("FLIGHT MANUAL   /   01", "飞行操作") +
-      "<p>按 1 看前方，9 看仪表，0 看顶板，减号看油门台，等号看驾驶杆。悬停看中文说明，左键增加、右键减少，旋钮可滚动或上下拖动。点仪表屏可切换页面，油门和驾驶杆可以拖动。</p><section>" +
-      controls("停机坪与地面操作", [
-        ["W A S D", "步行，按住 Shift 快跑"],
-        ["拖动鼠标", "环视，驾驶时松开回正"],
-        ["1 – 5", "前往对应机位"],
-        ["E", "在梯口登机，也可以走上舷梯"],
-        ["R / N", "展开滑行图 / 开关绿色路线"],
-        ["I", "切换地面推力限速"],
-        ["O", "暂停飞行并近看地标"],
-        ["[", "查看侧窗平板或参考卡"],
-        ["Z", "暂停并近看飞机，步行时可用 1 至 5 切换机型"],
-        ["]", "白天、日落与夜间切换"],
-        ["K", "切换晴空、散云、多云和阵雨，雨刷可在面板开启"],
-        ["Enter", "跳过滑行，直接上跑道"],
-        ["Shift + Enter", "地面出发时直接进入空中"],
-        ["T", "对正 28R 后飞往所选机场"],
-        ["B", "停机刹车开关"],
-        ["空格 / X", "刹车 / 反推"],
-        ["J", "停稳后返回停机坪"],
-        ["M / Esc", "选目的地或观景点 / 暂停与重置"],
+      title("FLIGHT MANUAL   /   01", tr("飞行操作")) +
+      tr(
+        "<p>按 1 看前方，9 看仪表，0 看顶板，减号看油门台，等号看驾驶杆。悬停看中文说明，左键增加、右键减少，旋钮可滚动或上下拖动。点仪表屏可切换页面，油门和驾驶杆可以拖动。</p><section>",
+      ) +
+      controls(tr("停机坪与地面操作"), [
+        ["W A S D", tr("步行，按住 Shift 快跑")],
+        [tr("拖动鼠标"), tr("环视，驾驶时松开回正")],
+        ["1 – 5", tr("前往对应机位")],
+        ["E", tr("在梯口登机，也可以走上舷梯")],
+        ["R / N", tr("展开滑行图 / 开关绿色路线")],
+        ["I", tr("切换地面推力限速")],
+        ["O", tr("暂停飞行并近看地标")],
+        ["[", tr("查看侧窗平板或参考卡")],
+        ["Z", tr("暂停并近看飞机，步行时可用 1 至 5 切换机型")],
+        ["]", tr("白天、日落与夜间切换")],
+        ["K", tr("切换晴空、散云、多云和阵雨，雨刷可在面板开启")],
+        ["Enter", tr("跳过滑行，直接上跑道")],
+        ["Shift + Enter", tr("地面出发时直接进入空中")],
+        ["T", tr("对正 28R 后飞往所选机场")],
+        ["B", tr("停机刹车开关")],
+        [tr("空格 / X"), tr("刹车 / 反推")],
+        ["J", tr("停稳后返回停机坪")],
+        ["M / Esc", tr("选目的地或观景点 / 暂停与重置")],
       ]) +
-      controls("驾驶与飞行辅助", [
-        ["空格", "空中辅助改平，地面刹车"],
-        ["W / S", "增加 / 减少推力"],
-        ["↓ / ↑", "抬头 / 低头"],
-        ["A / D", "地面转向，空中左右倾斜"],
-        ["Q / E", "滑行微调 / 空中方向舵"],
-        ["G / F", "起落架 / 襟翼循环 0 到 3"],
-        ["C / V", "切换视角 / 自动航线最高 16 倍速"],
-        ["1 – 8", "选择视角，滚轮缩放"],
-        ["U", "隐藏或恢复界面与箭头"],
-        ["Y", "折叠或展开 787 抬头显示器"],
-        ["H", "自动驾驶，按仪表目标值飞行"],
-        ["L", "重置到目标跑道前 8 公里"],
-        ["P", "自动进近与刹停，移动方向键接管"],
+      controls(tr("驾驶与飞行辅助"), [
+        [tr("空格"), tr("空中辅助改平，地面刹车")],
+        ["W / S", tr("增加 / 减少推力")],
+        ["↓ / ↑", tr("抬头 / 低头")],
+        ["A / D", tr("地面转向，空中左右倾斜")],
+        ["Q / E", tr("滑行微调 / 空中方向舵")],
+        ["G / F", tr("起落架 / 襟翼循环 0 到 3")],
+        ["C / V", tr("切换视角 / 自动航线最高 16 倍速")],
+        ["1 – 8", tr("选择视角，滚轮缩放")],
+        ["U", tr("隐藏或恢复界面与箭头")],
+        ["Y", tr("折叠或展开 787 抬头显示器")],
+        ["H", tr("自动驾驶，按仪表目标值飞行")],
+        ["L", tr("重置到目标跑道前 8 公里")],
+        ["P", tr("自动进近与刹停，移动方向键接管")],
       ]) +
-      "</section><p>登机后按 B 松刹车，W 增加推力，A、D 手动转弯。沿绿色箭头滑到 C，直行约两公里，右转进入 C2，按住空格在等待线前停下。确认跑道空闲后松开空格，按 W 滑入，右转至真航向 298°。对正后滑行限速自动解除，按住 W 加至全推力。等空速达到提示值，按住 ↓ 约两秒，机头抬到 10° 左右就松开。离地后收起落架，加速后收襟翼。按 H 可平飞，按 A 或 D 转弯后要反向操作回正。</p><p>降落时先在航图选机场。按 L 练习手飞，或再按 P 观察自动降落。手飞时用推力稳住速度，沿 3° 下滑，离地约 10 米收推力并轻抬机头，接地后刹车。以上仅适用于本游戏。</p>";
+      tr(
+        "</section><p>登机后按 B 松刹车，W 增加推力，A、D 手动转弯。沿绿色箭头滑到 C，直行约两公里，右转进入 C2，按住空格在等待线前停下。确认跑道空闲后松开空格，按 W 滑入，右转至真航向 298°。对正后滑行限速自动解除，按住 W 加至全推力。等空速达到提示值，按住 ↓ 约两秒，机头抬到 10° 左右就松开。离地后收起落架，加速后收襟翼。按 H 可平飞，按 A 或 D 转弯后要反向操作回正。</p><p>降落时先在航图选机场。按 L 练习手飞，或再按 P 观察自动降落。手飞时用推力稳住速度，沿 3° 下滑，离地约 10 米收推力并轻抬机头，接地后刹车。以上仅适用于本游戏。</p>",
+      );
   } else if (name === "map") {
     html = chartMarkup(destination, f);
   } else if (name === "crash") {
     const b = f.crash;
     html =
-      title("IMPACT   /   REPLAY", "撞击回顾 · " + b.reason) +
+      title("IMPACT   /   REPLAY", tr("撞击回顾 · ") + tr(b.reason)) +
       "<p>" +
       f.a.name +
-      "　空速 " +
+      tr("　空速 ") +
       Math.round(b.speed) +
-      " 节　垂直速度 " +
+      tr(" 节　垂直速度 ") +
       b.vs.toFixed(1) +
-      " 米/秒　海拔 " +
+      tr(" 米/秒　海拔 ") +
       Math.round(b.alt) +
-      " 米</p><p>按碰撞前速度估算，飞机的动能约为 " +
+      tr(" 米</p><p>按碰撞前速度估算，飞机的动能约为 ") +
       b.energy.toFixed(0) +
-      " 兆焦耳，其中垂直方向约为 " +
+      tr(" 兆焦耳，其中垂直方向约为 ") +
       b.normalEnergy.toFixed(1) +
-      " 兆焦耳。回放使用撞击前的飞行记录，后续滑移、水花和烟尘为模拟效果。</p>";
+      tr(
+        " 兆焦耳。回放使用撞击前的飞行记录，后续滑移、水花和烟尘为模拟效果。</p>",
+      );
   } else
     html =
-      title("SKYPORT   /   PAUSED", "已暂停") +
+      title("SKYPORT   /   PAUSED", tr("已暂停")) +
       "<p>" +
       (flight
         ? flight.a.name +
-          "　已飞行 " +
+          tr("　已飞行 ") +
           (flight.distance / 1000).toFixed(1) +
-          " 公里"
-        : "旧金山国际机场 · 北停机坪") +
+          tr(" 公里")
+        : tr("旧金山国际机场 · 北停机坪")) +
       "</p>";
   if (name === "pause" || name === "crash")
     html +=
       '<div id="list">' +
       (name === "pause"
-        ? button("resume", "继续", true) + button("help", "操作说明")
+        ? button("resume", tr("继续"), true) + button("help", tr("操作说明"))
         : "") +
       (name === "crash"
-        ? (impact.canRestore ? button("undo", "倒回重飞", true) : "") +
-          button("impact", "重看撞击")
+        ? (impact.canRestore ? button("undo", tr("倒回重飞"), true) : "") +
+          button("impact", tr("重看撞击"))
         : "") +
-      button("runway", "直接上跑道") +
-      button("airStart", "立即飞行") +
+      button("runway", tr("直接上跑道")) +
+      button("airStart", tr("立即飞行")) +
       (f
-        ? button("stand", "回到机位") +
-          button("cold", "冷舱练习") +
-          button("final", "降落练习") +
-          button("walk", "返回机坪")
+        ? button("stand", tr("回到机位")) +
+          button("cold", tr("冷舱练习")) +
+          button("final", tr("降落练习")) +
+          button("walk", tr("返回机坪"))
         : "") +
       "</div>";
   $("content").innerHTML = html;
   $("close").hidden = name === "crash";
   if (name === "map")
-    chartState = openChart(destination, f || player, (i) => chooseAirport(i));
+    chartState = openChart(
+      destination,
+      f || player,
+      (i) => chooseAirport(i),
+      savedChart,
+    );
 }
 function chooseAirport(i) {
   const next = destinations[i];
@@ -1445,15 +1514,15 @@ function operate(id, delta) {
     f.tour = false;
     engage(f, "");
     rate = 1;
-    notify("已接管飞机");
+    notify(() => tr("已接管飞机"));
     return;
   }
   if (!f.systems.bus && ["ap", "athr", "app"].includes(id)) {
-    notify("请先在顶板接通电源");
+    notify(() => tr("请先在顶板接通电源"));
     return;
   }
   if (id === "ap" || id === "app") {
-    if (f.ground) notify("离地后才可接通自动驾驶与进近");
+    if (f.ground) notify(() => tr("离地后才可接通自动驾驶与进近"));
     else action(id === "ap" ? "KeyH" : "KeyP");
     return;
   }
@@ -1461,11 +1530,11 @@ function operate(id, delta) {
     f.autopilot === "app" &&
     ["speed", "heading", "altitude", "vs", "flaps", "gear"].includes(id)
   ) {
-    notify("请先退出自动进近再更改设定");
+    notify(() => tr("请先退出自动进近再更改设定"));
     return;
   }
   const result = turn(f, id, delta);
-  if (result) notify(result, 2);
+  if (result) notify(() => tr(result), 2);
 }
 function releasePointer() {
   if (flight) {
@@ -1676,7 +1745,36 @@ function frame(now) {
   }
   requestAnimationFrame(frame);
 }
+function refreshLanguage() {
+  $("viewName").textContent = tr(views[view]);
+  $("timeMode").textContent = tr(cycle[timeSlot()]);
+  $("clouds").lastElementChild.textContent = tr(conditions[weather.value]);
+  if (!flight) $("place").textContent = tr("KSFO　旧金山国际机场");
+  if (!flight && near)
+    $("near").innerHTML = tr("<kbd>E</kbd> 登机　") + near.name;
+  if (currentNotice && !$("toast").hidden)
+    $("toast").textContent = currentNotice();
+  const tip = $("tip");
+  if (!tip.hidden && flight && tip.dataset.control)
+    tip.textContent = caption(flight, tip.dataset.control);
+  visits?.relabel();
+  impact?.relabel();
+  replay?.relabel();
+  if (panel) {
+    const article = document.querySelector("#screen article");
+    const top = article.scrollTop;
+    show(panel, panel === "map" ? chartState?.snapshot() : undefined);
+    article.scrollTop = top;
+  }
+}
 function init() {
+  bindShell();
+  const sizes = new ResizeObserver(measureHeading);
+  sizes.observe($("brand"));
+  sizes.observe(document.querySelector("header .row:last-child"));
+  sizes.observe(document.querySelector("header"));
+  window.addEventListener("skyport-language", refreshLanguage);
+
   render = new T.WebGLRenderer({
     canvas: game,
     antialias: true,
@@ -1772,6 +1870,8 @@ function init() {
   $("inspect").onclick = () => action("KeyZ");
   $("visit").onclick = () => visits.select(0);
   position(0, true);
+  refreshLanguage();
+  measureHeading();
   frame(performance.now());
   $("splash").hidden = true;
 }
@@ -1779,6 +1879,6 @@ try {
   init();
 } catch (e) {
   $("splash").textContent =
-    "无法加载三维场景，请使用支持 WebGL 2 的桌面浏览器。 " + e.message;
+    tr("无法加载三维场景，请使用支持 WebGL 2 的桌面浏览器。 ") + e.message;
   console.error(e);
 }

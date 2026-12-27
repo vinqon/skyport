@@ -14,7 +14,10 @@ const b = await chromium.launch({
   ],
 });
 try {
-  const p = await b.newPage({ viewport: { width: 1380, height: 840 } });
+  const p = await b.newPage({
+    locale: "zh-CN",
+    viewport: { width: 1380, height: 840 },
+  });
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
   p.on("console", (m) => {

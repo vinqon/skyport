@@ -6,6 +6,25 @@ const retry = document.getElementById("retryLoad");
 retry.onclick = () => location.reload();
 const total = files.reduce((sum, [, size]) => sum + size, 0);
 let received = 0;
+let stage = "loading";
+function updateProgress() {
+  const en = document.documentElement.lang === "en";
+  if (stage === "loading") {
+    status.textContent =
+      (en ? "Loading scenery · " : "加载基础地图　") +
+      (received / 1e6).toFixed(1) +
+      " / " +
+      (total / 1e6).toFixed(1) +
+      " MB";
+  } else if (stage === "starting") {
+    status.textContent = en ? "Building the 3D scene…" : "正在创建三维场景…";
+  } else {
+    status.textContent = en
+      ? "Could not load game files. Check your connection and retry."
+      : "资源加载失败，请检查网络后重试。";
+  }
+}
+window.addEventListener("skyport-language", updateProgress);
 const core = new Map();
 globalThis.skyportData = core;
 // Static resources are content-addressed. Retry a transient connection failure,
@@ -33,26 +52,24 @@ async function load() {
     core.set(url, await globalThis.skyportLoad(url, size));
     received += size;
     bar.value = (94 * received) / total;
-    status.textContent =
-      "加载基础地图　" +
-      (received / 1e6).toFixed(1) +
-      " / " +
-      (total / 1e6).toFixed(1) +
-      " MB";
+    updateProgress();
   }
 }
 try {
   await Promise.all(Array.from({ length: 5 }, load));
-  status.textContent = "正在创建三维场景…";
+  stage = "starting";
+  updateProgress();
   bar.value = 97;
   await new Promise((resolve) =>
     requestAnimationFrame(() => requestAnimationFrame(resolve)),
   );
   await import(entry);
+  window.removeEventListener("skyport-language", updateProgress);
   core.clear();
   delete globalThis.skyportData;
 } catch (e) {
   console.error(e);
-  status.textContent = "资源加载失败，请检查网络后重试。";
+  stage = "failed";
+  updateProgress();
   retry.hidden = false;
 }

@@ -48,7 +48,10 @@ try {
         : ["--enable-unsafe-swiftshader"]),
     ],
   });
-  const p = await browser.newPage({ viewport: { width: 1440, height: 880 } });
+  const p = await browser.newPage({
+    locale: "en-GB",
+    viewport: { width: 1440, height: 880 },
+  });
   const issues = [],
     seen = [];
   p.on("pageerror", (e) => {
@@ -76,12 +79,20 @@ try {
     timeout: 120000,
   });
   assert.ok(response.ok());
+  assert.equal(await p.locator("html").getAttribute("lang"), "en");
+  assert.equal(await p.locator("#language").inputValue(), "auto");
+  assert.match(
+    await p.locator("#splash").textContent(),
+    /Fly from San Francisco/,
+  );
   await shot("splash");
   await p.waitForFunction(
     () =>
       document.querySelector("#splash").hidden ||
       !document.querySelector("#retryLoad")?.hidden ||
-      document.querySelector("#splash").textContent.includes("无法加载"),
+      /无法加载|Unable to load/.test(
+        document.querySelector("#splash").textContent,
+      ),
     null,
     { timeout: 240000 },
   );
@@ -91,6 +102,9 @@ try {
   );
   console.log("Ready", url, (Date.now() - start) / 1000, "seconds");
   await p.waitForTimeout(900);
+  assert.equal(await p.locator("#timeMode").innerText(), "Day");
+  await p.locator("#language").selectOption("zh");
+  assert.match(await p.locator("#jumpAir").innerText(), /立即飞行/);
   await shot("stand");
   await p.locator("#jumpRunway").click();
   await p.waitForFunction(() =>
@@ -110,17 +124,23 @@ try {
   await p.keyboard.press("2");
   await p.waitForTimeout(550);
   console.log("Departure", await p.locator("#flight").innerText());
+  await p.locator("#language").selectOption("en");
+  await p.waitForFunction(() =>
+    document.querySelector("#flight").textContent.includes("circuit"),
+  );
+  assert.equal(await p.locator("#viewName").innerText(), "Chase");
   await shot("air");
   await p.keyboard.press("m");
   assert.equal(await p.locator("button.field").count(), 23);
-  await p.getByRole("button", { name: "圣迭戈湾", exact: true }).click();
-  await p
+  const region = p
     .waitForResponse(
       (r) =>
         r.url().includes("diego-") && r.url().includes("/assets/") && r.ok(),
       { timeout: 40000 },
     )
-    .catch(() => {});
+    .catch(() => null);
+  await p.getByRole("button", { name: "San Diego Bay", exact: true }).click();
+  assert.ok(await region);
   await p.waitForTimeout(2300);
   await shot("diego");
   assert.ok(

@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 import { clamp, kt, rad, wrap } from "./flight.js";
 
 // The first, fictional connectors let aircraft on the north apron leave nose-first.
@@ -142,59 +143,67 @@ export function guide(f, route) {
   };
 }
 export function instruction(f, n, route) {
-  const turn = n.error > 0 ? "右转 D" : "左转 A";
-  if (f.park) return "B 松开停机刹车　·　W 增加推力　·　C 切换视角";
+  const turn = n.error > 0 ? tr("右转 D") : tr("左转 A");
+  if (f.park) return tr("B 松开停机刹车　·　W 增加推力　·　C 切换视角");
   if (n.onStrip && f.speed < 30) {
     const dev = wrap(f.h - route.r.h) / rad;
     if (Math.abs(dev) > 0.9)
       return (
-        "沿中线调整到 298°　·　" +
-        (dev > 0 ? "轻按 Q 向左微调" : "轻按 E 向右微调")
+        tr("沿中线调整到 298°　·　") +
+        (dev > 0 ? tr("轻按 Q 向左微调") : tr("轻按 E 向右微调"))
       );
     if (Math.abs(n.t) > 5)
       return (
-        "距跑道中线 " +
+        tr("距跑道中线 ") +
         Math.ceil(Math.abs(n.t)) +
-        " 米　·　向" +
-        (n.t > 0 ? "左" : "右") +
-        "微调"
+        tr(" 米　·　向") +
+        (n.t > 0 ? tr("左") : tr("右")) +
+        tr("微调")
       );
   }
   if (n.onStrip)
     return (
-      "已对正 28R　·　按住 W 全推力，达到 " +
+      tr("已对正 28R　·　按住 W 全推力，达到 ") +
       Math.round(f.a.vr * kt) +
-      " 节时按 ↓ 抬头"
+      tr(" 节时按 ↓ 抬头")
     );
   if (n.dist > 20)
     return (
-      "偏离引导线 " + Math.round(n.dist) + " 米　·　" + turn + " 返回绿色路线"
+      tr("偏离引导线 ") +
+      Math.round(n.dist) +
+      tr(" 米　·　") +
+      turn +
+      tr(" 返回绿色路线")
     );
   if (n.phase === "C2" && f.checked && n.hold > 0 && f.speed < 0.25)
-    return "已停稳　·　确认跑道空闲，松开空格后按 W 进入跑道";
+    return tr("已停稳　·　确认跑道空闲，松开空格后按 W 进入跑道");
   if (n.phase === "C2" && n.hold < 58 && n.hold > 0 && !f.checked)
-    return "前方等待线 " + Math.ceil(n.hold) + " 米　·　按空格停稳，检查跑道";
+    return (
+      tr("前方等待线 ") + Math.ceil(n.hold) + tr(" 米　·　按空格停稳，检查跑道")
+    );
   if (n.phase === "C2" && n.left < 103)
-    return "进入 28R　·　向右转至真航向 298°，沿跑道中线摆正";
-  if (Math.abs(n.error) > rad * 7) return turn + "　·　沿箭头滑行，Q / E 微调";
+    return tr("进入 28R　·　向右转至真航向 298°，沿跑道中线摆正");
+  if (Math.abs(n.error) > rad * 7)
+    return turn + tr("　·　沿箭头滑行，Q / E 微调");
   if (n.phase === "C") {
     const cross = route.crossings.find(
       (p) => p.s > n.s - 55 && p.s < n.s + 130,
     );
-    if (cross) return "横穿 " + cross.id + " 跑道　·　检查两侧后沿 C 直行";
+    if (cross)
+      return tr("横穿 ") + cross.id + tr(" 跑道　·　检查两侧后沿 C 直行");
     if (n.s < route.c2 - 125 && Math.abs(n.error) > rad * 0.85)
       return (
-        "沿 C 滑行　·　轻点 " +
-        (n.error > 0 ? "E 向右" : "Q 向左") +
-        "微调回到中线"
+        tr("沿 C 滑行　·　轻点 ") +
+        (n.error > 0 ? tr("E 向右") : tr("Q 向左")) +
+        tr("微调回到中线")
       );
   }
   if (n.phase === "C")
     return (
-      "沿 C 直行 " +
+      tr("沿 C 直行 ") +
       Math.max(0, Math.round(route.c2 - n.s)) +
-      " 米　·　前方右转进入 C2"
+      tr(" 米　·　前方右转进入 C2")
     );
-  if (n.phase === "C2") return "沿 C2 滑行　·　进入跑道前先减速";
-  return "沿绿色箭头滑出机位　·　W 加推力　S 减推力　A / D 转向";
+  if (n.phase === "C2") return tr("沿 C2 滑行　·　进入跑道前先减速");
+  return tr("沿绿色箭头滑出机位　·　W 加推力　S 减推力　A / D 转向");
 }

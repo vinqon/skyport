@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 // Label, position, pointer target and control code share one definition.
 import { setting, clockText } from "./avionics.js";
 export const dialList = [
@@ -72,24 +73,27 @@ export function isDial(id) {
   return dialList.some((d) => d[0] === id) || id === "throttle";
 }
 export function caption(f, id) {
-  if (id === "tabletMap") return "打开区域航图";
+  if (id === "tabletMap") return tr("打开区域航图");
   if (id.startsWith("tablet"))
     return (
-      "切换至" +
-      ["起降性能", "机坪滑行图", "航线计划", "系统状态"][+id.slice(-1)]
+      tr("切换至") +
+      [tr("起降性能"), tr("机坪滑行图"), tr("航线计划"), tr("系统状态")][
+        +id.slice(-1)
+      ]
     );
   const [title, unit] = tipNames[id];
-  if (id === "tiller") return "前轮手柄 · 左右拖动转向";
-  if (id === "brake") return "按住刹车，松开释放";
-  if (id === "stick") return "拖动控制方向和俯仰，松开回中";
+  if (id === "tiller") return tr("前轮手柄 · 左右拖动转向");
+  if (id === "brake") return tr("按住刹车，松开释放");
+  if (id === "stick") return tr("拖动控制方向和俯仰，松开回中");
   const value = setting(f, id);
-  const text = typeof value === "boolean" ? (value ? "开" : "关") : value;
+  const text =
+    typeof value === "boolean" ? (value ? tr("开") : tr("关")) : value;
   return (
-    title +
+    tr(title) +
     "　" +
     text +
-    unit +
-    (isDial(id) ? "　滚轮调节 · 左加右减" : "　点击切换")
+    tr(unit) +
+    (isDial(id) ? tr("　滚轮调节 · 左加右减") : tr("　点击切换"))
   );
 }
 export function switchState(f, id) {

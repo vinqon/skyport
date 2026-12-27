@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 // These are sightseeing paths designed for the game, not published procedures.
 // Route points are in km relative to the SFO origin. Terminal segments are
 // generated in runway axes to keep each simulated glide path lined up.
@@ -368,25 +369,27 @@ export function trip(r) {
   return out;
 }
 export function legTitle(f) {
-  if (f.ground) return "起飞滑跑";
-  if (f.leg === undefined) return "离场爬升";
+  if (f.ground) return tr("起飞滑跑");
+  if (f.leg === undefined) return tr("离场爬升");
   if (f.r.code === "KSFO")
     return [
-      "飞往金门大桥",
-      "飞越金门海峡",
-      "旧金山市区北侧",
-      "沿东湾南下",
-      "飞往进近点",
-      "准备转向",
-      "对准 28R 跑道",
+      tr("飞往金门大桥"),
+      tr("飞越金门海峡"),
+      tr("旧金山市区北侧"),
+      tr("沿东湾南下"),
+      tr("飞往进近点"),
+      tr("准备转向"),
+      tr("对准 28R 跑道"),
     ][f.leg];
   const { path, remain } = trip(f.r),
     [x, z] = path[f.leg];
   const left = remain[f.leg] + Math.hypot(x - f.x, z - f.z);
-  if (f.leg === path.length - 1) return "截获 " + f.r.id + " 下滑线";
+  if (f.leg === path.length - 1) return tr("截获 ") + f.r.id + tr(" 下滑线");
   return (
-    (f.alt < f.y - 42 ? "下降" : "航段 " + (f.leg + 1) + " / " + path.length) +
-    "　余程 " +
+    (f.alt < f.y - 42
+      ? tr("下降")
+      : tr("航段 ") + (f.leg + 1) + " / " + path.length) +
+    tr("　余程 ") +
     (left / 1000).toFixed(1) +
     " km"
   );

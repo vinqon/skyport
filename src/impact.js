@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 import { splash } from "./splash.js";
 import * as T from "three";
 import { clamp, kt } from "./flight.js";
@@ -147,11 +148,7 @@ export function impactSequence(scene, camera, height) {
       3.1,
       Math.max(0, f.simTime - (history[0]?.simTime ?? f.simTime)),
     );
-    kind = f.crash.reason.includes("水面")
-      ? 1
-      : f.crash.reason.includes("建筑")
-        ? 2
-        : 0;
+    kind = f.crash.kind === "water" ? 1 : f.crash.kind === "obstacle" ? 2 : 0;
     const ground = height(f.x, f.z);
     const p = f.crash.point || { x: f.x, y: kind === 2 ? f.y : ground, z: f.z };
     debris.position.set(p.x, p.y, p.z);
@@ -161,7 +158,7 @@ export function impactSequence(scene, camera, height) {
     uniforms.velocity.value = kind === 2 ? 0 : Math.min(f.speed, 115);
     saved = history.find((h) => h.simTime >= f.simTime - 12) || history[0];
     $("impactBar").hidden = false;
-    $("filmFrozen").textContent = "暂停";
+    $("filmFrozen").textContent = tr("暂停");
     $("recoverTime").hidden = !saved;
   }
   function restore() {
@@ -288,16 +285,21 @@ export function impactSequence(scene, camera, height) {
       state.z,
     );
     uniforms.age.value = t;
-    $("collisionState").textContent =
-      clock < 0
-        ? "撞击前 " +
-          (-clock).toFixed(1) +
-          " 秒　·　" +
-          Math.round(state.speed * kt) +
-          " kt"
-        : f.crash.reason;
+    lastSpeed = Math.round(state.speed * kt);
+    label();
     if (clock > 4.65) finish();
     return state;
+  }
+  let lastSpeed = 0;
+  function label() {
+    $("collisionState").textContent =
+      clock < 0
+        ? tr("撞击前 ") +
+          (-clock).toFixed(1) +
+          tr(" 秒　·　") +
+          lastSpeed +
+          " kt"
+        : tr(crash.crash.reason);
   }
   function finish() {
     active = false;
@@ -307,7 +309,7 @@ export function impactSequence(scene, camera, height) {
   }
   function pause() {
     paused = !paused;
-    $("filmFrozen").textContent = paused ? "继续" : "暂停";
+    $("filmFrozen").textContent = paused ? tr("继续") : tr("暂停");
   }
   return {
     get active() {
@@ -315,6 +317,11 @@ export function impactSequence(scene, camera, height) {
     },
     get canRestore() {
       return !!saved;
+    },
+    relabel() {
+      if (!active) return;
+      label();
+      $("filmFrozen").textContent = paused ? tr("继续") : tr("暂停");
     },
     reset,
     remember,

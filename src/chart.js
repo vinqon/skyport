@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 import { fieldNames, trip } from "./routes.js";
 import { clamp, rad } from "./flight.js";
 import { height, destinations, strips } from "./world.js";
@@ -57,7 +58,7 @@ export function chartMarkup(r, f) {
   const route = trip(r),
     initial = destinations[0],
     depart = !f || (f.ground && !f.landed);
-  const name = fieldNames[r.code];
+  const name = tr(fieldNames[r.code]);
   const direction = String((Math.round(r.h / rad) + 360) % 360).padStart(
     3,
     "0",
@@ -69,30 +70,30 @@ export function chartMarkup(r, f) {
       360,
   ).padStart(3, "0");
   return `<div class="eyebrow">CALIFORNIA · NEVADA　 /　 ${destinations.length} AIRPORTS</div>
- <h1>区域航图<span>加州 · 内华达</span></h1>
- <div class="geoGrid"><div class="mapStage"><canvas width="1440" height="876" id="chart" aria-label="加州地形与机场，滚轮可缩放，拖动可平移"></canvas>
- <div class="zoomTools"><button data-action="closer" aria-label="放大">＋</button><button data-action="further" aria-label="缩小">−</button><button data-action="fit">航线</button><button data-action="allFields">全区</button></div>
- <div id="coords">拖动平移　·　滚轮缩放　·　点击地图放置观景点</div></div>
- <div class="fields" style="--fields:${destinations.length}"><div>目的机场 <small>跑道 / 长度</small></div>
- ${destinations.map((a, i) => `<button class="field" data-action="dest${i}" aria-pressed="${r === a}"><b>${a.code}</b>${fieldNames[a.code]}<em>${a.id}　${Math.round(a.len)} m</em></button>`).join("")}</div></div>
- <div class="infoBar"><div><b>${depart ? "旧金山出发" : f?.tour ? "正在飞行" : "当前目标"}　/　${name}${r === initial && (depart || f?.tour) ? "环飞" : ""}　${r.id}</b>
- <span>${depart || f?.tour ? "计划约 " + route.km + " 公里" : "距跑道 " + (Math.hypot(f.x - r.x, f.z - r.z) / 1000).toFixed(1) + " 公里"}　·　真航向 ${direction}°　·　海拔 ${r.y} 米</span></div>
- <button data-action="nearview">地标近看</button><button class="gold" data-action="resume">${f ? "返回驾驶" : "返回机坪"}</button>
- ${f ? '<button data-action="final">练习降落</button><button data-action="terminal">机场上空</button>' : ""}</div>
- <p id="mapHint">${f?.tour ? "选择其他机场会解除当前自动飞行。" : depart ? "在机位选好目的地，再自行滑到旧金山 28R，对正后按 T 沿图中航线飞行。" : "黄色虚线指向跑道前 10 公里的进近点，航向 " + inbound + "°。抵达后对准 " + direction + "°，建议海拔约 " + Math.round((r.y + 539) * 3.28084) + " 英尺。"}${f ? " 选择练习或观景点会重置飞行。" : " 登机后可使用空中观景点。"}</p>
+ <h1>${tr("区域航图")}<span>${tr("加州 · 内华达")}</span></h1>
+ <div class="geoGrid"><div class="mapStage"><canvas width="1440" height="876" id="chart" aria-label="${tr("加州地形与机场，滚轮可缩放，拖动可平移")}"></canvas>
+ <div class="zoomTools"><button data-action="closer" aria-label="${tr("放大")}">＋</button><button data-action="further" aria-label="${tr("缩小")}">−</button><button data-action="fit">${tr("航线")}</button><button data-action="allFields">${tr("全区")}</button></div>
+ <div id="coords">${tr("拖动平移　·　滚轮缩放　·　点击地图放置观景点")}</div></div>
+ <div class="fields" style="--fields:${destinations.length}"><div>${tr("目的机场")} <small>${tr("跑道 / 长度")}</small></div>
+ ${destinations.map((a, i) => `<button class="field" data-action="dest${i}" aria-pressed="${r === a}"><b>${a.code}</b>${tr(fieldNames[a.code])}<em>${a.id}　${Math.round(a.len)} m</em></button>`).join("")}</div></div>
+ <div class="infoBar"><div><b>${depart ? tr("旧金山出发") : f?.tour ? tr("正在飞行") : tr("当前目标")}　/　${name}${r === initial && (depart || f?.tour) ? tr("环飞") : ""}　${r.id}</b>
+ <span>${depart || f?.tour ? tr("计划约 ") + route.km + tr(" 公里") : tr("距跑道 ") + (Math.hypot(f.x - r.x, f.z - r.z) / 1000).toFixed(1) + tr(" 公里")}${tr("　·　真航向 ")}${direction}${tr("°　·　海拔 ")}${r.y}${tr(" 米")}</span></div>
+ <button data-action="nearview">${tr("地标近看")}</button><button class="gold" data-action="resume">${f ? tr("返回驾驶") : tr("返回机坪")}</button>
+ ${f ? `<button data-action="final">${tr("练习降落")}</button><button data-action="terminal">${tr("机场上空")}</button>` : ""}</div>
+ <p id="mapHint">${f?.tour ? tr("选择其他机场会解除当前自动飞行。") : depart ? tr("在机位选好目的地，再自行滑到旧金山 28R，对正后按 T 沿图中航线飞行。") : tr("黄色虚线指向跑道前 10 公里的进近点，航向 ") + inbound + tr("°。抵达后对准 ") + direction + tr("°，建议海拔约 ") + Math.round((r.y + 539) * 3.28084) + tr(" 英尺。")}${f ? tr(" 选择练习或观景点会重置飞行。") : tr(" 登机后可使用空中观景点。")}</p>
  ${
    f
-     ? `<div class="locations"><button data-action="drop" id="drop" disabled>自选观景点</button>${Object.entries(
+     ? `<div class="locations"><button data-action="drop" id="drop" disabled>${tr("自选观景点")}</button>${Object.entries(
          points,
        )
-         .map(([k, v]) => `<button data-action="${k}">${v.label}</button>`)
+         .map(([k, v]) => `<button data-action="${k}">${tr(v.label)}</button>`)
          .join("")}</div>`
      : ""
  }
- <small>地图 © <a target="_blank" href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · OurAirports · Mapzen · USGS / USDA NAIP · NOAA · Microsoft</small>`;
+ <small>${tr("地图 © ")}<a target="_blank" href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · OurAirports · Mapzen · USGS / USDA NAIP · NOAA · Microsoft</small>`;
 }
 
-export function openChart(r, player, select) {
+export function openChart(r, player, select, saved) {
   const canvas = $("chart"),
     ctx = canvas.getContext("2d");
   ctx.scale(2, 2);
@@ -267,7 +268,13 @@ export function openChart(r, player, select) {
         )
           continue;
         shown.push([x, y]);
-        text(a.label.replace(/市区上空/, "旧金山市区"), x, y, "#d1e2edb5", 11);
+        text(
+          tr(a === points.city ? "旧金山市区" : a.label),
+          x,
+          y,
+          "#d1e2edb5",
+          11,
+        );
       }
     for (const a of strips)
       line([a.at(0), a.at(a.len)], "#b4d0da", Math.max(1, a.width / meters));
@@ -290,8 +297,10 @@ export function openChart(r, player, select) {
       ctx.arc(x, y, on ? 6 : 4.1, 0, Math.PI * 2);
       ctx.fillStyle = on ? "#ffc360" : "#ecf8ff";
       ctx.fill();
-      const label = meters > 300 ? a.code : fieldNames[a.code] + " " + a.code;
-      const len = meters > 300 ? 42 : 103;
+      const label =
+        meters > 300 ? a.code : tr(fieldNames[a.code]) + " " + a.code;
+      ctx.font = "600 12px -apple-system,sans-serif";
+      const len = Math.ceil(ctx.measureText(label).width) + 5;
       for (let [dx, dy] of [
         [10, -10],
         [-10 - len, -9],
@@ -383,7 +392,11 @@ export function openChart(r, player, select) {
     else frame([...path, [player.x, player.z]]);
     draw();
   }
-  command("fit");
+  if (saved) {
+    ({ cx, cz, meters, pin } = saved);
+    if (pin) markPin();
+    draw();
+  } else command("fit");
   for (const layer of layers)
     if (!layer.img.complete)
       layer.img.addEventListener("load", draw, { once: true });
@@ -432,14 +445,18 @@ export function openChart(r, player, select) {
     if (!$("drop")) return;
     const [x, z] = geo(a, b);
     if (Math.max(Math.abs(x), Math.abs(z)) > 780000) {
-      $("coords").textContent = "超出可选范围";
+      $("coords").textContent = tr("超出可选范围");
       return;
     }
     pin = u(x, z, 0, Math.atan2(r.x - x, z - r.z), "自选观景点");
-    $("drop").disabled = false;
-    $("mapHint").textContent =
-      "已标记观景点。点击「自选观景点」从上空开始，或继续点击地图换位置。";
+    markPin();
     draw();
   };
-  return { command, pin: () => pin };
+  function markPin() {
+    $("drop").disabled = false;
+    $("mapHint").textContent = tr(
+      "已标记观景点。点击「自选观景点」从上空开始，或继续点击地图换位置。",
+    );
+  }
+  return { command, pin: () => pin, snapshot: () => ({ cx, cz, meters, pin }) };
 }

@@ -261,9 +261,10 @@ export function step(f, u, dt, env) {
   f.mach = tas / sound;
   const q = 0.5 * rho * tas * tas,
     scale = (q * a.S) / a.m;
-  const fail = (reason, point) => {
+  const fail = (reason, point, kind = "terrain") => {
     f.crash = {
       reason,
+      kind,
       point,
       speed: f.ias * kt,
       vs: f.vs,
@@ -547,7 +548,11 @@ export function step(f, u, dt, env) {
     const y = env.height(x, z);
     if (f.y + a.deck + a.len * 0.47 * Math.sin(f.pitch) <= y) {
       const water = y <= 0 || env.water?.(x, z);
-      return fail(water ? "撞击水面" : "机头触地", { x, y, z });
+      return fail(
+        water ? "撞击水面" : "机头触地",
+        { x, y, z },
+        water ? "water" : "terrain",
+      );
     }
   }
   if (env.hit?.(f)) {
@@ -561,7 +566,7 @@ export function step(f, u, dt, env) {
       f.warning = "前方有障碍，已刹停";
       return;
     }
-    return fail("撞上建筑物或其他飞机");
+    return fail("撞上建筑物或其他飞机", undefined, "obstacle");
   }
   if (
     Math.abs(f.bank) > 0.04 &&
@@ -571,7 +576,8 @@ export function step(f, u, dt, env) {
   if (!f.ground && Math.max(Math.abs(f.x), Math.abs(f.z)) > 760000)
     f.warning = "已到地图边缘，请转弯返航";
   if (f.ground || f.y <= floor) {
-    if (floor <= 0 || env.water?.(f.x, f.z)) return fail("撞击水面");
+    if (floor <= 0 || env.water?.(f.x, f.z))
+      return fail("撞击水面", undefined, "water");
     if (floor > f.y + 1.2 && !ground) return fail("撞击地形");
     if (!f.ground) {
       let runway = env.runway(f.x, f.z);

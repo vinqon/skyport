@@ -61,7 +61,10 @@ const b = await chromium.launch({
   ],
 });
 try {
-  const p = await b.newPage({ viewport: { width: 1440, height: 880 } });
+  const p = await b.newPage({
+    locale: "zh-CN",
+    viewport: { width: 1440, height: 880 },
+  });
   const errors = [];
   p.on("pageerror", (e) => errors.push(e));
   p.on("console", (m) => {
@@ -106,6 +109,19 @@ try {
     await show();
     await p.locator("#filmTouch").click();
     const label = wet ? "wet" : "dry";
+    const mark = await p.locator("#scrub").inputValue();
+    await p.locator("#language").selectOption("en");
+    await show();
+    assert.equal(await p.locator("#scrub").inputValue(), mark);
+    assert.match(
+      await p.locator("#filmRoll").innerText(),
+      wet ? /Wet runway/ : /Dry runway/,
+    );
+    assert.equal(await p.locator("#filmPlay").innerText(), "Play");
+    await shot(label + "-english");
+    await p.locator("#language").selectOption("zh");
+    await show();
+    assert.equal(await p.locator("#scrub").inputValue(), mark);
     await shot(label + "-touch");
     await p.locator('[data-camera="1"]').click();
     for (let i = 0; i < 4; i++) await key("ArrowRight");

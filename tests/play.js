@@ -14,7 +14,10 @@ const b = await chromium.launch({
   ],
 });
 try {
-  const p = await b.newPage({ viewport: { width: 1380, height: 840 } });
+  const p = await b.newPage({
+    locale: "zh-CN",
+    viewport: { width: 1380, height: 840 },
+  });
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
   p.on("console", (m) => {
@@ -69,9 +72,18 @@ try {
   );
   await snap("contact");
   await p.locator("#filmFrozen").click();
+  await p.locator("#language").selectOption("en");
+  assert.equal(await p.locator("#filmFrozen").innerText(), "Resume");
+  assert.match(await p.locator("#collisionState").innerText(), /Water impact/);
+  await snap("paused-en");
+  await p.locator("#language").selectOption("zh");
   await snap("paused");
   await p.locator("#finishImpact").click();
   await snap("report");
+  await p.locator("#language").selectOption("en");
+  assert.match(await p.locator("#content").innerText(), /Water impact/);
+  await snap("report-en");
+  await p.locator("#language").selectOption("zh");
   await p.getByRole("button", { name: "重看撞击" }).click();
   await p.waitForSelector("#impactBar");
   await p.locator("#recoverTime").click();

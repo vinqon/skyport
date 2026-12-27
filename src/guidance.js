@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 import * as T from "three";
 import { group, box, bake } from "./mesh.js";
 import { taxiRoute } from "./taxi.js";
@@ -177,7 +178,7 @@ export function taxiMap(
     c.fillStyle = "#ffbe58";
     c.fillText("28R", scale * 1535, scale * 717 + 17);
     c.fillStyle = "#fff";
-    c.fillText("R  收起滑行图", 0, r - 17);
+    c.fillText(tr("R  收起滑行图"), 0, r - 17);
   }
   c.restore();
 }

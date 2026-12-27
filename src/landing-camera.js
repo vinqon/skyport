@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 import { kt, clamp } from "./flight.js";
 import { V } from "./mesh.js";
 
@@ -65,7 +66,7 @@ export function landingCamera(camera, enter, leave) {
   }
   function status(v) {
     playing = v;
-    toggle.textContent = v ? "暂停" : "播放";
+    toggle.textContent = v ? tr("暂停") : tr("播放");
   }
   function angle(n) {
     mode = n;
@@ -86,24 +87,30 @@ export function landingCamera(camera, enter, leave) {
     bar.value = tick;
     $("marker").style.left = (100 * (touch - first)) / (last - first) + "%";
     host.hidden = false;
+    relabel();
+    status(true);
+    angle(0);
+  }
+  function relabel() {
+    if (!active) return;
+    status(playing);
+    advance(0);
     $("filmHeading").textContent =
       owner.a.name +
       "   /   " +
       (owner.landed.outside
-        ? "场外着陆"
+        ? tr("场外着陆")
         : owner.landed.runway.code + "  " + owner.landed.runway.id);
     $("filmRoll").textContent =
-      (owner.landed.wet ? "湿跑道" : "干跑道") +
-      "　·　接地 " +
+      (owner.landed.wet ? tr("湿跑道") : tr("干跑道")) +
+      tr("　·　接地 ") +
       owner.landed.vs.toFixed(2) +
-      " m/s　·　滑跑 " +
+      tr(" m/s　·　滑跑 ") +
       Math.round(owner.landed.roll) +
       " m" +
       (owner.landed.outside
         ? ""
-        : "　·　剩余 " + Math.round(owner.landed.remaining) + " m");
-    status(true);
-    angle(0);
+        : tr("　·　剩余 ") + Math.round(owner.landed.remaining) + " m");
   }
   function close() {
     active = false;
@@ -117,6 +124,7 @@ export function landingCamera(camera, enter, leave) {
   }
   function jump(to) {
     tick = clamp(to, first, last);
+    bar.value = tick;
     status(false);
   }
   function key(code) {
@@ -197,11 +205,11 @@ export function landingCamera(camera, enter, leave) {
       " kt　·　" +
       (f.landed
         ? f.gripLimited
-          ? "抓地力受限"
+          ? tr("抓地力受限")
           : f.brake
-            ? "制动中"
-            : "接地"
-        : "离地 " + Math.max(0, Math.round(f.y - pivot.y)) + " m");
+            ? tr("制动中")
+            : tr("接地")
+        : tr("离地 ") + Math.max(0, Math.round(f.y - pivot.y)) + " m");
     return f;
   }
   function pose(f) {
@@ -243,6 +251,7 @@ export function landingCamera(camera, enter, leave) {
     camera.updateProjectionMatrix();
   }
   return {
+    relabel,
     open,
     reset,
     close,

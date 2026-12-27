@@ -3,7 +3,6 @@ import { trip } from "./routes.js";
 import { routes } from "./guidance.js";
 import { guide } from "./taxi.js";
 
-export const pages = ["性能", "滑行", "航线", "状态"];
 export function tabletMenu(ctx, current) {
   ctx.save();
   ctx.textAlign = "center";

@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 import { clamp } from "./flight.js";
 import { V } from "./mesh.js";
 import { height } from "./world.js";
@@ -147,7 +148,7 @@ export function createVisits(camera, sun, renderer, enter, leave, inspect) {
     model?.restore();
     model = showModel ? inspect(chosen) : null;
     sites = model?.choices ?? viewsites;
-    $("siteMode").textContent = model ? "看地标 O" : "看飞机 Z";
+    $("siteMode").textContent = model ? tr("看地标 O") : tr("看飞机 Z");
     $("siteRef").hidden = !!model;
     $("airframes").hidden = !model?.parked;
     $("airframes")
@@ -156,7 +157,10 @@ export function createVisits(camera, sun, renderer, enter, leave, inspect) {
         b.setAttribute("aria-pressed", String(i === model?.number)),
       );
     $("siteChoices").innerHTML = sites
-      .map(([name], i) => '<button data-site="' + i + '">' + name + "</button>")
+      .map(
+        ([name], i) =>
+          '<button data-site="' + i + '">' + tr(name) + "</button>",
+      )
       .join("");
     select(shot);
   }
@@ -178,8 +182,10 @@ export function createVisits(camera, sun, renderer, enter, leave, inspect) {
     }
     index = (i + sites.length) % sites.length;
     const [label, query, eye, target, note] = sites[index];
-    $("siteLabel").textContent = model ? model.name + " · " + label : label;
-    $("siteNote").textContent = note;
+    $("siteLabel").textContent = model
+      ? model.name + " · " + tr(label)
+      : tr(label);
+    $("siteNote").textContent = tr(note);
     if (query)
       $("siteRef").href =
         "https://www.google.com/maps/search/" + encodeURIComponent(query);
@@ -297,6 +303,16 @@ export function createVisits(camera, sun, renderer, enter, leave, inspect) {
     },
     aircraft() {
       switchMode(true);
+    },
+    relabel() {
+      if (index < 0) return;
+      $("siteMode").textContent = model ? tr("看地标 O") : tr("看飞机 Z");
+      $("siteChoices")
+        .querySelectorAll("button")
+        .forEach((b, i) => (b.textContent = tr(sites[i][0])));
+      $("siteLabel").textContent =
+        (model ? model.name + " · " : "") + tr(sites[index][0]);
+      $("siteNote").textContent = tr(sites[index][4]);
     },
     key,
     pose,
