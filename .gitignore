@@ -3,3 +3,7 @@
 .env.*
 !.env.example
 node_modules/
+cache/
+.venv/
+Skyport.html
+__pycache__/

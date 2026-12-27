@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Skyport · 湾区飞行</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        user-select: none;
+      }
+      body {
+        margin: 0;
+        background: #101c27;
+        color: #fff;
+        font:
+          14px -apple-system,
+          BlinkMacSystemFont,
+          "PingFang SC",
+          sans-serif;
+        overflow: hidden;
+      }
+      canvas,
+      #hud,
+      #layer {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      #hud,
+      #layer {
+        pointer-events: none;
+      }
+      #layer {
+        background: linear-gradient(
+          180deg,
+          #0c1a2c42,
+          transparent 18%,
+          transparent 73%,
+          #09131b5e
+        );
+      }
+      header,
+      footer,
+      .row,
+      button,
+      .chip {
+        display: flex;
+        align-items: center;
+      }
+      header,
+      footer {
+        position: absolute;
+        left: 2.5%;
+        right: 2.5%;
+        justify-content: space-between;
+      }
+      header {
+        top: 24px;
+      }
+      footer {
+        bottom: 24px;
+        gap: 8px;
+      }
+      .row {
+        gap: 9px;
+      }
+      button,
+      .chip,
+      .glass {
+        border: 1px solid #ffffff30;
+        background: #0d1d2ddc;
+        box-shadow: 0 5px 20px #00102316;
+        border-radius: 10px;
+        color: white;
+        backdrop-filter: blur(14px);
+      }
+      button,
+      .chip {
+        height: 40px;
+        justify-content: center;
+        gap: 9px;
+        padding: 0 14px;
+        font: 500 13px inherit;
+        font-family: inherit;
+        letter-spacing: 0.25px;
+        white-space: nowrap;
+      }
+      button,
+      a {
+        pointer-events: auto;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #324858;
+        border-color: #ffca6a;
+      }
+      button:active {
+        transform: translateY(1px);
+      }
+      button svg {
+        height: 18px;
+        width: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .icon {
+        padding: 0;
+        width: 41px;
+      }
+      .gold,
+      button.gold {
+        background: #ffc15a;
+        color: #17212c;
+        font-weight: 700;
+        border: 0;
+      }
+      .gold:hover {
+        background: #ffda85;
+      }
+      #brand {
+        font-size: 19px;
+        letter-spacing: 3.5px;
+        font-weight: 850;
+        text-shadow: 0 1px 8px #12273480;
+        gap: 11px;
+      }
+      #brand svg {
+        width: 37px;
+        filter: drop-shadow(0 2px 3px #1122);
+      }
+      #place {
+        font-size: 13px;
+        font-weight: 500;
+        letter-spacing: 0.6px;
+        border-left: 1px solid #ffffff82;
+        padding: 2px 0 2px 15px;
+        margin-left: 3px;
+      }
+      .mono,
+      kbd,
+      small,
+      .eyebrow {
+        font-family: Menlo, monospace;
+      }
+      kbd {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: #fff;
+        font-weight: 600;
+        border: 1px solid #ffffff56;
+        background: #ffffff12;
+        border-radius: 5px;
+        height: 23px;
+        min-width: 23px;
+        padding: 0 5px;
+        font-size: 12px;
+        margin-right: 3px;
+      }
+      #tips {
+        position: absolute;
+        bottom: 26px;
+        left: 50%;
+        transform: translateX(-50%);
+        white-space: nowrap;
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        padding: 13px 17px;
+        font-size: 13px;
+      }
+      #tips span {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+      }
+      #tips b {
+        margin-left: 4px;
+        font-weight: 500;
+      }
+      #near {
+        position: absolute;
+        bottom: 106px;
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 15px 19px;
+        height: auto;
+        font-size: 15px;
+      }
+      #near kbd {
+        color: #17212c;
+        border-color: #4a3919aa;
+      }
+      #fleet {
+        position: absolute;
+        right: 2.5%;
+        bottom: 26px;
+        text-align: right;
+        font-size: 12px;
+        text-shadow: 0 1px 5px #0b131b;
+      }
+      #fleet b {
+        display: block;
+        font-size: 17px;
+        margin-bottom: 5px;
+        letter-spacing: 1px;
+      }
+      #flight {
+        position: absolute;
+        left: 50%;
+        top: 84px;
+        transform: translateX(-50%);
+        white-space: nowrap;
+      }
+      #toast {
+        position: absolute;
+        left: 50%;
+        top: 21%;
+        transform: translateX(-50%);
+        font-size: 14px;
+        max-width: 85vw;
+        padding: 12px 20px;
+        text-align: center;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      #screen {
+        position: fixed;
+        inset: 0;
+        background: #04101b7a;
+        backdrop-filter: blur(7px);
+        display: grid;
+        place-items: center;
+        pointer-events: auto;
+        padding: 3vh;
+      }
+      article {
+        width: min(840px, 94vw);
+        max-height: 93vh;
+        overflow: auto;
+        padding: 30px 35px;
+        background: linear-gradient(140deg, #172c3bfa, #0a1724fa);
+        border-radius: 19px;
+        border: 1px solid #ffffff25;
+        box-shadow: 0 28px 90px #0005;
+      }
+      h1 {
+        font-size: 26px;
+        letter-spacing: 0.6px;
+        margin: 8px 0 17px;
+      }
+      h3 {
+        font-size: 15px;
+        color: #ffca70;
+        margin: 0 0 11px;
+      }
+      p {
+        color: #bed0da;
+        line-height: 1.8;
+        margin: 10px 0 17px;
+      }
+      .eyebrow {
+        font-size: 11px;
+        letter-spacing: 2px;
+        color: #ffc568;
+        font-weight: 700;
+      }
+      #close {
+        float: right;
+      }
+      section {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 22px;
+      }
+      .card {
+        padding: 18px;
+        background: #ffffff08;
+        border: 1px solid #ffffff14;
+        border-radius: 11px;
+      }
+      .control {
+        display: flex;
+        height: 34px;
+        justify-content: space-between;
+        align-items: center;
+        color: #d4dfe5;
+        font-size: 13px;
+        border-bottom: 1px solid #ffffff0e;
+      }
+      #chart {
+        position: static;
+        background: #142c3e;
+        border-radius: 10px;
+        height: auto;
+        width: 100%;
+      }
+      #list {
+        display: flex;
+        gap: 9px;
+        flex-wrap: wrap;
+        margin: 14px 0;
+      }
+      small {
+        font-size: 11px;
+        color: #a5b7c4;
+      }
+      a {
+        color: #cde1e7;
+      }
+      #splash {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        text-align: center;
+        color: #eeefef;
+        letter-spacing: 3px;
+        background: #102032;
+        z-index: 9;
+      }
+      #splash strong {
+        font: 800 34px Arial;
+        letter-spacing: 9px;
+        color: #ffcb66;
+        margin: 14px;
+      }
+      @media (max-width: 1050px) {
+        #place,
+        #fleet,
+        .opt {
+          display: none;
+        }
+        #tips {
+          gap: 9px;
+          font-size: 12px;
+          padding: 9px;
+        }
+        #brand {
+          font-size: 15px;
+        }
+        header {
+          top: 13px;
+        }
+        #flight {
+          top: 63px;
+          font-size: 12px;
+        }
+      }
+      @media (max-width: 760px) {
+        #tips,
+        #brand span {
+          display: none;
+        }
+        section {
+          grid-template-columns: 1fr;
+        }
+        article {
+          padding: 20px;
+        }
+        .row {
+          gap: 4px;
+        }
+        button {
+          padding: 0 9px;
+        }
+        #flight {
+          white-space: normal;
+          width: 96%;
+          text-align: center;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="splash"><strong>SKYPORT</strong>正在装载旧金山湾区</div>
+    <canvas id="game"></canvas><canvas id="hud"></canvas>
+    <div id="layer">
+      <header>
+        <div class="row" id="brand">
+          <svg viewBox="0 0 42 36">
+            <path d="M1 17 41 1 17 34l-2-12 18-15L11 20z" fill="#ffbe50" />
+            <path d="m19 23 18-18-10 26z" fill="#fff" /></svg
+          ><span>SKYPORT</span>
+          <div id="place">KSFO　旧金山国际机场</div>
+        </div>
+        <div class="row">
+          <button id="map">
+            <svg viewBox="0 0 24 24">
+              <path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15" /></svg
+            >航图
+          </button>
+          <button id="help">
+            <svg viewBox="0 0 24 24">
+              <rect x="2" y="5" width="20" height="14" rx="3" />
+              <path d="M6 10h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M8 14h8" /></svg
+            >操作
+          </button>
+          <button
+            class="icon"
+            id="sound"
+            title="开关声音"
+            aria-label="开关声音"
+          >
+            <svg viewBox="0 0 24 24">
+              <path d="M3 9h4l5-4v14l-5-4H3z" />
+              <path id="waves" d="m17 10 5 5m0-5-5 5" />
+            </svg>
+          </button>
+          <button class="icon" id="pause" title="暂停 Esc" aria-label="暂停">
+            <svg viewBox="0 0 24 24">
+              <path d="M8 5v14M16 5v14" stroke-width="4" />
+            </svg>
+          </button>
+        </div>
+      </header>
+      <div id="flight" class="chip" hidden></div>
+      <div id="toast" class="glass" hidden></div>
+      <button class="gold" id="near" hidden></button>
+      <div class="glass" id="tips">
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><b>移动</b></span
+        ><span><kbd>Shift</kbd><b>快跑</b></span
+        ><span>拖动鼠标环视</span><span><kbd>1–5</kbd><b>前往机位</b></span>
+      </div>
+      <div id="fleet"><b>北停机坪</b>5 架客机可登机</div>
+    </div>
+    <div id="screen" hidden>
+      <article>
+        <button id="close" class="icon" aria-label="关闭">✕</button>
+        <div id="content"></div>
+      </article>
+    </div>
+    <script>
+      /*GAME*/
+    </script>
+  </body>
+</html>

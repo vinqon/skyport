@@ -1,0 +1,481 @@
+// SI units. +x east, +z south. True heading clockwise from north.
+export const rad = Math.PI / 180,
+  kt = 1.943844,
+  ft = 3.28084;
+export const clamp = (v, l, h) => Math.max(l, Math.min(h, v)),
+  wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+export const fleet = [
+  // length, span, diameter, height, mass tonnes, wing m², total thrust kN, Mach limit, nacelle radius, stand
+  [
+    "A320neo",
+    "AIRBUS",
+    37.57,
+    35.8,
+    3.95,
+    11.76,
+    65,
+    122.6,
+    242,
+    0.82,
+    1.13,
+    -394,
+    0x087979,
+    "PACIFICA",
+  ],
+  [
+    "737-800",
+    "BOEING",
+    39.47,
+    35.8,
+    3.76,
+    12.55,
+    66,
+    124.6,
+    242,
+    0.82,
+    1.02,
+    -446,
+    0xce5037,
+    "CALDERA",
+  ],
+  [
+    "787-9",
+    "BOEING",
+    62.81,
+    60.1,
+    5.77,
+    17.02,
+    205,
+    377,
+    640,
+    0.9,
+    1.78,
+    -512,
+    0x27469a,
+    "MERIDIAN",
+  ],
+  [
+    "A350-900",
+    "AIRBUS",
+    66.8,
+    64.75,
+    5.96,
+    17.05,
+    219,
+    443,
+    748,
+    0.89,
+    1.81,
+    -590,
+    0x86538c,
+    "SIERRA",
+  ],
+  [
+    "A380-800",
+    "AIRBUS",
+    72.72,
+    79.75,
+    7.14,
+    24.09,
+    473,
+    845,
+    1240,
+    0.89,
+    1.86,
+    -682,
+    0x163258,
+    "HORIZON",
+  ],
+].map(
+  (
+    [
+      name,
+      brand,
+      len,
+      span,
+      dia,
+      height,
+      mass,
+      S,
+      T,
+      mmo,
+      engine,
+      x,
+      color,
+      airline,
+    ],
+    i,
+  ) => {
+    const m = mass * 1000,
+      ref = Math.sqrt((2 * m * 9.81) / (1.225 * S * 2.48)) * 1.25;
+    return {
+      name,
+      brand,
+      len,
+      span,
+      dia,
+      height,
+      m,
+      S,
+      T: T * 1000,
+      mmo,
+      engine,
+      x,
+      color,
+      airline,
+      i,
+      ref,
+      vr: ref * 1.055,
+      z: -830,
+      deck: [3.5, 2.98, 4.86, 5.13, 5.25][i],
+      door: len * 0.5 - [5.35, 5.28, 6.3, 6.1, 6.6][i],
+    };
+  },
+);
+export function air(h) {
+  h = Math.max(0, h);
+  const temp = Math.max(216.65, 288.15 - 0.0065 * h),
+    p =
+      h < 11000
+        ? 101325 * (temp / 288.15) ** 5.25588
+        : 22632 * Math.exp(-(h - 11000) / 6341.6);
+  return { rho: p / (287.05 * temp), sound: Math.sqrt(401.87 * temp), p, temp };
+}
+export function runways(data) {
+  return data.flatMap(([code, width, p, q]) =>
+    [
+      [p, q],
+      [q, p],
+    ].map(([[id, x, z], [other, x2, z2]]) => {
+      const h = Math.atan2(x2 - x, z - z2),
+        dx = Math.sin(h),
+        dz = -Math.cos(h);
+      return {
+        code,
+        id,
+        other,
+        x,
+        z,
+        h,
+        dx,
+        dz,
+        width,
+        y: code == "KSJC" ? 15 : 3,
+        len: Math.hypot(x2 - x, z2 - z),
+        local: (X, Z) => [
+          (X - x) * dx + (Z - z) * dz,
+          (Z - z) * dx - (X - x) * dz,
+        ],
+        at: (s, t = 0) => [x + dx * s - dz * t, z + dz * s + dx * t],
+      };
+    }),
+  );
+}
+export function create(a, r, mode = "stand") {
+  const approach = mode == "final",
+    stand = mode == "stand";
+  const [x, z] = stand ? [a.x, a.z] : r.at(approach ? -8000 : 165);
+  return {
+    a,
+    r,
+    x,
+    z,
+    y: r.y + (approach ? 435 : 0),
+    h: stand ? Math.PI : r.h,
+    bank: 0,
+    pitch: approach ? 1.7 * rad : 0,
+    speed: approach ? a.ref * 1.023 : 0,
+    vs: approach ? -a.ref * 0.0524 : 0,
+    ias: approach ? a.ref : 0,
+    mach: 0,
+    ground: !approach,
+    gear: true,
+    gearPos: 1,
+    flaps: approach ? 3 : 1,
+    flapPos: approach ? 3 : 1,
+    throttle: approach ? 0.41 : 0,
+    power: approach ? 0.41 : 0,
+    park: !approach,
+    airtime: approach ? 50 : 0,
+    pitchRate: 0,
+    rollRate: 0,
+    stall: false,
+    over: 0,
+    autopilot: "",
+    landed: null,
+    crash: null,
+    load: 1,
+    distance: 0,
+    brake: false,
+  };
+}
+const move = (a, b, v) => a + clamp(b - a, -v, v);
+export function engage(f, mode) {
+  f.autopilot = mode;
+  f.alt = f.y;
+  f.course = f.h;
+  f.target = clamp(f.ias, 1.14 * f.a.ref, 155);
+}
+export function approachData(f) {
+  const [s, t] = f.r.local(f.x, f.z);
+  return {
+    s,
+    t,
+    glide: Math.max(0, 15 - s * 0.052408),
+    angle: wrap(f.h - f.r.h),
+  };
+}
+export function step(f, u, dt, env) {
+  if (f.crash) return;
+  let { a, speed: v, ground } = f;
+  const { rho, sound } = air(f.y),
+    g = 9.80665 * (6371000 / (6371000 + f.y)) ** 2;
+  const gamma = ground ? 0 : Math.atan2(f.vs, Math.max(1, v)),
+    tas = Math.hypot(v, f.vs);
+  f.ias = tas * Math.sqrt(rho / 1.225);
+  f.mach = tas / sound;
+  const q = 0.5 * rho * tas * tas,
+    scale = (q * a.S) / a.m;
+  const fail = (reason) => {
+    f.crash = {
+      reason,
+      speed: f.ias * kt,
+      vs: f.vs,
+      alt: f.y,
+      energy: (a.m * tas * tas) / 2e6,
+      normalEnergy: (a.m * f.vs * f.vs) / 2e6,
+    };
+    f.autopilot = "";
+  };
+  const lapse = Math.exp(
+    -Math.max(0, f.y - 9800) / [8100, 7800, 18500, 19900, 19000][a.i],
+  );
+  f.available =
+    (rho / 1.225) ** 0.81 * Math.max(0.25, 1 - 0.32 * f.mach) * lapse;
+  const auto = f.autopilot,
+    app = auto === "app",
+    ag = approachData(f);
+  f.brake = u.brake || f.park || !!(ground && app);
+  if (!ground && auto) {
+    let desiredVs = clamp((f.alt - f.y) * 0.15, -9, 9),
+      desiredH = f.course,
+      desiredSpeed = f.target;
+    if (app) {
+      const above = f.y - f.r.y;
+      desiredH =
+        f.r.h - clamp(Math.atan2(ag.t, Math.max(400, v * 11)), -0.52, 0.52);
+      desiredVs =
+        above < 12
+          ? -clamp(above * 0.255 + 0.52, 0.66, 3.5)
+          : clamp(-0.0524 * v + (ag.glide - above) * 0.21, -12, 7);
+      desiredSpeed = a.ref * (above < 12 ? 0.965 : 1);
+      f.gear = true;
+      f.flaps = 3;
+    }
+    const targetBank = clamp(wrap(desiredH - f.h) * 1.65, -0.48, 0.48);
+    f.bank = move(f.bank, targetBank, 0.24 * dt);
+    const liftTarget =
+      (g + clamp((desiredVs - f.vs) * 1.35, -2, 2)) /
+      Math.max(0.6, Math.cos(f.bank));
+    const alpha = clamp(
+      (liftTarget / Math.max(1, scale) - 0.25 - 0.22 * f.flapPos) / 5.5,
+      -0.08,
+      0.2,
+    );
+    f.pitch = move(
+      f.pitch,
+      Math.atan2(desiredVs * 0.25 + f.vs * 0.75, Math.max(v, 25)) + alpha,
+      0.09 * dt,
+    );
+    const coeff = liftTarget / Math.max(scale, 1);
+    const needed =
+      (0.021 + 0.042 * coeff ** 2 + 0.019 * f.gearPos + 0.016 * f.flapPos) *
+        scale +
+      (g * desiredVs) / Math.max(30, v);
+    f.throttle =
+      app && f.y - f.r.y < 11
+        ? 0
+        : clamp(
+            (needed + (desiredSpeed - f.ias) * 0.44) /
+              ((a.T / a.m) * f.available),
+            0,
+            1,
+          );
+  } else {
+    if (ground && app) f.throttle = 0;
+    else f.throttle = clamp(f.throttle + (u.thrust || 0) * dt * 0.43, 0, 1);
+    if (!ground) {
+      f.rollRate = move(f.rollRate, (u.roll || 0) * 0.37, dt * 1.3);
+      f.bank = clamp(f.bank + f.rollRate * dt, -1.42, 1.42);
+    } else {
+      f.bank = 0;
+      f.rollRate = 0;
+      f.h +=
+        (u.roll || u.yaw || 0) * Math.min(v * 0.066, 3 / Math.max(1, v)) * dt;
+    }
+    const command = (u.pitch || 0) * rad * (ground ? 4.6 : 5.2);
+    f.pitchRate = move(f.pitchRate, command, dt * 0.39);
+    f.pitch = clamp(f.pitch + f.pitchRate * dt, -1.12, 1.15);
+    if (ground) {
+      if (v < a.vr * 0.82 || f.landed || app)
+        f.pitch = move(f.pitch, 0, dt * 0.16);
+      f.pitch = clamp(f.pitch, 0, v < a.vr * 0.82 ? 0 : 0.24);
+    }
+  }
+  f.power = move(f.power, f.throttle, dt * 0.28);
+  f.gearPos = move(f.gearPos, +f.gear, dt * 0.14);
+  f.flapPos = move(f.flapPos, f.flaps, dt * 0.32);
+  const alpha = f.pitch - gamma,
+    limit = 0.29 - 0.011 * f.flapPos;
+  f.alpha = alpha;
+  f.stall = !ground && (alpha > limit || alpha < -0.265);
+  let cl = clamp(0.25 + 5.5 * alpha + 0.22 * f.flapPos, -1.25, 2.48);
+  if (f.stall) {
+    cl *= Math.max(0.22, 1 - 3.8 * (Math.abs(alpha) - Math.min(0.265, limit)));
+    f.pitch -= dt * 0.175;
+    f.autopilot = "";
+  }
+  const cd =
+    0.021 +
+    0.042 * cl * cl +
+    0.019 * f.gearPos +
+    0.016 * f.flapPos +
+    Math.max(0, f.mach - a.mmo + 0.06) ** 2 * 2 +
+    (f.stall ? 0.28 : 0);
+  const thrust =
+    (((u.reverse && ground && v > 1 ? -0.39 : f.power) * a.T) / a.m) *
+    f.available;
+  const lift = cl * scale,
+    drag = cd * scale;
+  const acc =
+    thrust * Math.cos(f.pitch) -
+    drag * Math.cos(gamma) -
+    lift * Math.cos(f.bank) * Math.sin(gamma);
+  const vertical =
+    thrust * Math.sin(f.pitch) -
+    drag * Math.sin(gamma) +
+    lift * Math.cos(f.bank) * Math.cos(gamma) -
+    g;
+  f.load = ground ? 1 : lift / g;
+  if (ground) {
+    const friction = (f.brake ? 3.1 : 0.16) + (env.rough?.(f.x, f.z) ? 1.1 : 0);
+    f.speed = Math.max(0, v + (acc - friction) * dt);
+    if (f.park) f.speed = 0;
+    if (f.pitch > rad * 11.5 && v > 40) return fail("机尾擦地");
+    if (vertical > 0 && v > 40 && !f.landed) {
+      f.ground = false;
+      f.airtime = 0;
+      f.vs = vertical * dt;
+    }
+  } else {
+    f.airtime += dt;
+    f.speed = Math.max(0, v + acc * dt);
+    f.vs += vertical * dt;
+    f.h +=
+      ((lift * Math.sin(f.bank)) / Math.max(22, v) + (u.yaw || 0) * 0.035) * dt;
+  }
+  f.over = Math.max(
+    0,
+    f.over +
+      dt *
+        (f.mach > a.mmo + 0.055 ||
+        f.ias * kt > 390 ||
+        f.load > 3.3 ||
+        f.load < -1.55
+          ? 1
+          : -2),
+  );
+  if (!ground && f.ias * kt > 300 && f.gearPos > 0.94 && f.gear)
+    return fail("起落架超速受损");
+  if (!ground && f.ias * kt > 300 && f.flapPos > 1.8 && f.flaps > 1)
+    return fail("襟翼超速受损");
+  if (f.over > 1.25) return fail("超速或过载，机体结构受损");
+  f.x += Math.sin(f.h) * f.speed * dt;
+  f.z -= Math.cos(f.h) * f.speed * dt;
+  f.distance += f.speed * dt;
+  f.y += f.vs * dt;
+  const floor = env.height(f.x, f.z);
+  f.agl = f.y - floor;
+  if (env.hit?.(f)) return fail("撞上建筑物或其他飞机");
+  if (
+    Math.abs(f.bank) > 0.04 &&
+    f.agl < Math.abs(Math.sin(f.bank)) * a.span * 0.49 - a.deck + 0.4
+  )
+    return fail("翼尖触地");
+  if (Math.max(Math.abs(f.x), Math.abs(f.z)) > 792000)
+    return fail("已飞出模拟区域");
+  if (f.ground || f.y <= floor) {
+    if (floor <= 0) return fail("撞击水面");
+    if (floor > f.y + 1.2) return fail("撞击地形");
+    if (!f.ground) {
+      let runway = env.runway(f.x, f.z);
+      if (f.gearPos < 0.98) return fail("起落架未放下锁定");
+      if (!runway) return fail("跑道外撞地");
+      const diff = Math.abs(Math.asin(Math.sin(f.h - runway.h)));
+      if (
+        f.vs < -4.5 ||
+        diff > 0.22 ||
+        Math.abs(f.bank) > 0.115 ||
+        f.pitch < -0.035 ||
+        f.pitch > 0.2
+      )
+        return fail("接地姿态异常或下降过快");
+      if (f.airtime > 2) {
+        f.landed = { vs: f.vs, ias: f.ias, runway, hard: f.vs < -2.7 };
+        f.throttle = 0;
+      }
+    }
+    f.ground = true;
+    f.y = floor;
+    f.vs = 0;
+    if (f.landed && f.speed < 0.2 && !f.park && f.brake) {
+      f.park = true;
+      f.autopilot = "";
+      f.tour = false;
+    }
+    if (f.landed && f.speed > 26 && !env.runway(f.x, f.z))
+      return fail("冲出跑道");
+  }
+}
+
+// A continuous sightseeing circuit. The pilot supplies the same attitude, power
+// and configuration commands available to manual flight, without moving the aircraft.
+export function tourRoute(r) {
+  return [
+    [-8950, -21250],
+    [-9050, -27400],
+    [2500, -25400],
+    [9500, -12200],
+    r.at(-16500, 12200),
+    r.at(-16500, 0),
+    r.at(-4500, 0),
+  ];
+}
+export function tourPilot(f) {
+  if (f.crash || f.landed || f.autopilot === "app") return {};
+  f.park = false;
+  if (f.ground || f.y < 115) {
+    f.throttle = 1;
+    if (!f.ground) f.gear = false;
+    return { pitch: f.ias >= f.a.vr && f.pitch < 10.4 * rad ? 1 : 0 };
+  }
+  if (!f.autopilot) engage(f, "tour");
+  f.gear = false;
+  if (f.ias > 97) f.flaps = 0;
+  const route = tourRoute(f.r);
+  f.leg ??= 0;
+  let [x, z] = route[f.leg];
+  let dist = Math.hypot(x - f.x, z - f.z);
+  if (
+    f.leg < route.length - 1 &&
+    dist < (f.leg === 0 ? 800 : f.leg === 5 ? 2200 : 3050)
+  ) {
+    f.leg++;
+    [x, z] = route[f.leg];
+  }
+  f.course = Math.atan2(x - f.x, f.z - z);
+  f.alt = f.leg < 5 ? 945 : 852;
+  f.target = f.leg < 5 ? 115 : 97;
+  if (f.leg === 6 && approachData(f).s > -13800) engage(f, "app");
+  return {};
+}

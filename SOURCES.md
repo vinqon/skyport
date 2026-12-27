@@ -1,0 +1,22 @@
+# Skyport 数据与署名
+
+本地数据取得于 2026 年 12 月 27 日。下面的资料用于地理布局、外形比例与游戏参数参考，不提供实时导航或实际飞行资料。
+
+## 地图
+
+- 地图数据 © [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)。从 [BBBike 旧金山切片](https://download.bbbike.org/osm/bbbike/SanFrancisco/) 导出道路、机场轮廓、航站楼、滑行道、停机位、城市建筑等。简化后的地图数据库沿用 [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/)，见 data/bay.json 和 data/streets.png。模型、涂装和游戏界面由本项目生成。
+- 跑道数据来自 [OurAirports](https://ourairports.com/data/) 的 [runways.csv](https://github.com/davidmegginson/ourairports-data/blob/main/runways.csv)。另参考[旧金山机场公布的布局](https://www.flysfo.com/about/airport-operations/policies-regulations/runway-constraints)。游戏使用跑道两端点、编号和宽度，简化了标线、灯光、地面高程与入口内移。
+- [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) 的 Terrarium 高程切片，按[上游署名说明](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)标注来源。美国地形来自美国地质调查局的 3DEP、GMTED2010 和 SRTM，全球海底地形 ETOPO1 来自美国国家海洋和大气管理局。覆盖范围南端可能涉及墨西哥，地形来源包括墨西哥国家统计与地理研究所 INEGI 的 Continental relief 2016。
+- Terrain Tiles was accessed on 2026-12-27 from https://registry.opendata.aws/terrain-tiles. Mapzen. United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey. Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration. Mexico terrain data source INEGI, Continental relief, 2016.
+
+## 外形与飞行模型
+
+参考 [Airbus A320 机场规划资料](https://www.aircraft.airbus.com/sites/g/files/jlcbta126/files/2024-06/AC_A320_0624.pdf)、[Airbus A380 机场规划资料](https://www.aircraft.airbus.com/sites/default/files/2025-12/AC_A380_20251201.pdf)、[Boeing 737](https://www.boeing.com/commercial/737ng) 和 [Boeing 787](https://www.boeing.com/content/theboeingcompany/us/en/commercial/787.html) 的公开规格。参考 [NASA 地球大气分层模型](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/earth-atmosphere-equation-metric/) 设计高度变化。游戏的载重、升阻系数、推力衰减、速度限制、损伤阈值和控制响应均为近似值。
+
+## 重新生成地理数据
+
+正常构建直接使用仓库里的 data，无需下载。更新数据时先在 cache 目录准备 SanFrancisco.osm.pbf（保存为 sf.osm.pbf）与 runways.csv。在 Python 3.11 环境安装 numpy、scipy、pillow、shapely、osmium，运行 `python scripts/geo.py`。脚本下载缺少的高程切片并改写 data。地形网格为 1601 × 1601、小端有符号 16 位整数，每单位半米。上游数据会更新，需重新验证机位、地面碰撞及自动航线。
+
+## 运行库
+
+三维渲染使用 [Three.js](https://threejs.org/)，解压使用 [fflate](https://github.com/101arrowz/fflate)。构建时将两者的许可与署名附在离线网页中。
