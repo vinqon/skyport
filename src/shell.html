@@ -979,6 +979,30 @@
           margin: 4px 0 8px;
         }
       }
+      @media (max-width: 1520px) {
+        header button:not(.icon) {
+          padding: 0 8px;
+        }
+        #view svg,
+        #clouds svg,
+        #map svg,
+        #help svg {
+          display: none;
+        }
+      }
+      @media (max-width: 1300px) {
+        #place {
+          display: none;
+        }
+        header .row:last-child {
+          gap: 4px;
+        }
+      }
+      @media (max-width: 1180px) {
+        #view svg {
+          display: block;
+        }
+      }
     </style>
   </head>
   <body>
@@ -999,6 +1023,7 @@
               <path d="M2 7h5l2-3h6l2 3h5v13H2z" />
               <circle cx="12" cy="13" r="4" /></svg
             ><span id="viewName">驾驶舱</span></button
+          ><button id="timeMode" title="按 ] 切换白天、日落与夜间">白天</button
           ><button id="clouds" title="按 K 切换云量">
             <svg viewBox="0 0 24 24">
               <path

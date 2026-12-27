@@ -97,6 +97,15 @@ socal_regions = [
 ]
 
 
+southcoast_regions = [
+    [382000, 418000, 52, 0, 0, 2832, 2790],
+    [391000, 432000, 13, 2832, 0, 1264, 1300],
+    [441000, 521000, 13, 2832, 1300, 1264, 1490],
+    [451000, 538500, 7, 0, 2790, 1996, 1306],
+    [412000, 474000, 20, 1996, 2790, 2100, 1306],
+]
+
+
 def contours(item):
     a = np.array(item.points)
     a[:, 0] = (a[:, 0] + 122.375) * 88250
@@ -139,6 +148,7 @@ def raster():
     render(land, water, southern_regions, "southern", [])
     render(land, water, pacific_regions, "pacific", [])
     render(land, water, socal_regions, "socal", [])
+    render(land, water, southcoast_regions, "southcoast", [])
 
 
 def render(land, water, zones, stem, lake):
@@ -162,7 +172,7 @@ def render(land, water, zones, stem, lake):
         fill(draw, water, 0)
         # Airfield pavement takes precedence over the county-scale water
         # boundary, in particular the lagoon beside the Santa Barbara runway.
-        if stem == "socal":
+        if stem in ("socal", "southcoast"):
             import json
 
             for airport in json.loads(Path("data/fields.json").read_text()):
@@ -213,7 +223,7 @@ def render(land, water, zones, stem, lake):
             round(100 * (1 - np.array(mask).mean() / 255), 1),
             "%",
         )
-    if stem in ("pacific", "socal"):
+    if stem in ("pacific", "socal", "southcoast"):
         from scipy.ndimage import distance_transform_edt
 
         signed = np.zeros_like(result)

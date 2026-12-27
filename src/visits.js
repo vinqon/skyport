@@ -112,6 +112,22 @@ export const viewsites = [
     "山顶穹顶、观景台与引道",
     38,
   ],
+  [
+    "科罗纳多大桥",
+    "San Diego Coronado Bridge",
+    [461180, 216, 548260],
+    [460400, 53, 547290],
+    "跨海高架、港区与市中心",
+    54,
+  ],
+  [
+    "圣迭戈湾",
+    "San Diego Convention Center",
+    [458700, 335, 546230],
+    [459760, 80, 544430],
+    "滨水会展中心与市中心高楼",
+    47,
+  ],
 ];
 export function createVisits(camera, sun, renderer, enter, leave, inspect) {
   const $ = (id) => document.getElementById(id);

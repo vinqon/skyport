@@ -8,6 +8,16 @@ import { puddles } from "./puddles.js";
 import { createRain } from "./rain.js";
 let rain;
 import { exterior } from "./inspection.js";
+import { ramp } from "./ramp.js";
+import {
+  cycle,
+  changeTime,
+  timeSlot,
+  lighting,
+  darkness,
+} from "./time-of-day.js";
+import { wetness } from "./rain.js";
+let rampTraffic, dayLighting;
 import { weather, conditions } from "./cumulus.js";
 import { createVisits } from "./visits.js";
 let visits;
@@ -588,6 +598,12 @@ function action(code) {
     flight.park
   ) {
     replay.open();
+    return;
+  }
+  if (code === "BracketRight" && !panel) {
+    changeTime(timeSlot() + 1);
+    $("timeMode").textContent = cycle[timeSlot()];
+    render.shadowMap.needsUpdate = true;
     return;
   }
   if (code === "KeyK" && !panel) {
@@ -1211,6 +1227,7 @@ function show(name) {
         ["O", "暂停飞行并近看地标"],
         ["[", "查看侧窗平板或参考卡"],
         ["Z", "暂停并近看飞机，步行时可用 1 至 5 切换机型"],
+        ["]", "白天、日落与夜间切换"],
         ["K", "切换晴空、散云、多云和阵雨，雨刷可在面板开启"],
         ["Enter", "跳过滑行，直接上跑道"],
         ["Shift + Enter", "地面出发时直接进入空中"],
@@ -1566,6 +1583,8 @@ function frame(now) {
     sun.position.copy(sun.target.position).add(V(285, 280, 210));
     render.shadowMap.needsUpdate = true;
     rain.light(camera, sample.simTime);
+    dayLighting(wetness.value);
+    rampTraffic(sample.simTime, camera, sample, darkness.value);
     updateSky(camera, sample.simTime, sample);
     render.render(scene, camera);
     rain.draw(camera, sample, false, 0, 0, sample.simTime);
@@ -1582,12 +1601,16 @@ function frame(now) {
     sun.position.copy(sun.target.position).add(V(285, 280, 210));
     render.shadowMap.needsUpdate = true;
     rain.light(camera, sample.simTime);
+    dayLighting(wetness.value);
+    rampTraffic(sample.simTime, camera, sample, darkness.value);
     updateSky(camera, sample.simTime, sample);
     render.render(scene, camera);
     rain.draw(camera, sample, false, 0, 0, sample.simTime);
   } else if (visits.active) {
     visits.pose();
     rain.light(camera, elapsed);
+    dayLighting(wetness.value);
+    rampTraffic(elapsed, camera, flight, darkness.value);
     updateSky(camera, elapsed);
     render.render(scene, camera);
   } else if (!panel) {
@@ -1619,6 +1642,8 @@ function frame(now) {
       focus !== 0;
     if (notice < elapsed) $("toast").hidden = true;
     rain.light(camera, elapsed);
+    dayLighting(wetness.value);
+    rampTraffic(elapsed, camera, flight, darkness.value);
     updateSky(camera, elapsed, flight);
     render.render(scene, camera);
     rain.draw(camera, flight, !view, look, tilt, elapsed);
@@ -1686,6 +1711,8 @@ function init() {
   updateSky = world(scene, render);
 
   planes = airport(scene);
+  dayLighting = lighting(scene, sun, planes);
+  rampTraffic = ramp(scene);
   impact = impactSequence(scene, camera, height);
   $("jumpRunway").onclick = () => quickStart();
   $("jumpAir").onclick = () => quickStart(true);
@@ -1740,6 +1767,7 @@ function init() {
     },
     (chosen) => exterior(planes, flight, player, chosen),
   );
+  $("timeMode").onclick = () => action("BracketRight");
   $("clouds").onclick = () => action("KeyK");
   $("inspect").onclick = () => action("KeyZ");
   $("visit").onclick = () => visits.select(0);

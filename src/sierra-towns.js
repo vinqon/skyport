@@ -1,3 +1,5 @@
+import { sanDiegoBay } from "./diego-bay.js";
+import diego from "../data/diego-towns.bin";
 import { districts } from "./angeles-streets.js";
 import {
   angelesHighlights,
@@ -65,7 +67,7 @@ function townMaterial() {
   return m;
 }
 function blocks(scene, height, obstacle, raw) {
-  const southern = raw === urban || raw === ventura;
+  const southern = raw === urban || raw === ventura || raw === diego;
   const data = unzlibSync(Uint8Array.from(atob(raw), (x) => x.charCodeAt(0)));
   const reader = new DataView(data.buffer, data.byteOffset, data.length);
   const cube = new T.BoxGeometry(),
@@ -80,9 +82,24 @@ function blocks(scene, height, obstacle, raw) {
   for (let off = 0; off < data.length;) {
     const ix = data[off],
       iz = data[off + 1],
-      baseX = (southern ? 180000 : raw === coastal ? 30000 : 98000) + 4000 * ix,
+      baseX =
+        (raw === diego
+          ? 360000
+          : southern
+            ? 180000
+            : raw === coastal
+              ? 30000
+              : 98000) +
+        4000 * ix,
       baseZ =
-        (southern ? 280000 : raw === coastal ? 120000 : -234000) + 4000 * iz;
+        (raw === diego
+          ? 390000
+          : southern
+            ? 280000
+            : raw === coastal
+              ? 120000
+              : -234000) +
+        4000 * iz;
     let end = off + 10;
     while (end < data.length && data[end] === ix && data[end + 1] === iz)
       end += 10;
@@ -185,6 +202,7 @@ export function towns(scene, height, obstacle) {
   blocks(scene, height, obstacle, coastal);
   blocks(scene, height, obstacle, urban);
   blocks(scene, height, obstacle, ventura);
+  blocks(scene, height, obstacle, diego);
   center(scene, height, obstacle, places, true);
   center(scene, height, obstacle, fresno, false);
   cascades(scene, height);
@@ -192,4 +210,5 @@ export function towns(scene, height, obstacle) {
   coastLandmarks(scene, height, obstacle);
   angelesHighlights(scene, height, obstacle);
   districts(scene, height, obstacle, clear);
+  sanDiegoBay(scene, height, obstacle, center);
 }

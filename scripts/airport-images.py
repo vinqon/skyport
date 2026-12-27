@@ -66,6 +66,8 @@ if __name__ == "__main__":
                         "KSBA",
                         "KLAX",
                         "KLGB",
+                        "KSNA",
+                        "KSAN",
                     ]
                 ),
             )

@@ -1,3 +1,10 @@
+import {
+  evening,
+  darkness,
+  sunVector,
+  eveningSky,
+  eveningLand,
+} from "./time-of-day.js";
 import { pacificPixels } from "./pacific.js";
 import { skyPass, cloudRead } from "./cumulus.js";
 import { towns } from "./sierra-towns.js";
@@ -288,14 +295,16 @@ function heightMap(raw, n = 1601, m = n, second = null) {
 const glsl = `
 uniform sampler2D noiseTex;
 uniform vec3 sun;
+uniform float evening,darkness;
 uniform float time;
 float noise2(vec2 p){return texture2D(noiseTex,(mod(p,256.)+3800.)/4096.).r;}
 float cloud(vec2 p){return noise2(p)*.53+noise2(p*2.04)*.26+noise2(p*4.13)*.135+noise2(p*8.28)*.075;}
+${eveningSky}
 ${aerial}
 ${cloudRead}
 `;
 export function world(scene, renderer) {
-  const noiseTex = new T.DataTexture(pacificPixels(), 4096, 4096, T.RGFormat);
+  const noiseTex = new T.DataTexture(pacificPixels(), 4096, 4096, T.RGBAFormat);
   noiseTex.wrapS = noiseTex.wrapT = T.RepeatWrapping;
   noiseTex.minFilter = noiseTex.magFilter = T.LinearFilter;
   noiseTex.needsUpdate = true;
@@ -308,7 +317,9 @@ export function world(scene, renderer) {
     westHeights: { value: westTexture(heightMap) },
     fineMap: { value: heightMap(hills, 1281) },
     noiseTex: { value: noiseTex },
-    sun: { value: V(285, 280, 210).normalize() },
+    sun: sunVector,
+    evening,
+    darkness,
     time: { value: 0 },
     nearMap: { value: heightMap(local, 1601, 1601, region) },
   };
@@ -384,6 +395,7 @@ export function world(scene, renderer) {
  varying vec3 v;
  varying float el;
  #define PACIFIC
+ ${eveningLand}
  ${terrainSurface}`,
     }),
   );

@@ -26,6 +26,8 @@ fields = [
     ("KSBA", "圣巴巴拉", "07", 3, 887, 115, ""),
     ("KLAX", "洛杉矶", "25L", 38, 1595, 950, ""),
     ("KLGB", "长滩", "30", 13, 1210, -25, ""),
+    ("KSNA", "橙县", "20R", 15, 720, -130, ""),
+    ("KSAN", "圣迭戈", "27", 4, 735, 55, ""),
 ]
 
 
@@ -64,7 +66,7 @@ fields = fields + [
 
 
 def get_xml(code):
-    if code in ("KLAX", "KLGB", "KSBA"):
+    if code in ("KLAX", "KLGB", "KSBA", "KSNA", "KSAN"):
         import xml.etree.ElementTree as ET
         import urllib.request, urllib.error, time
 
@@ -115,6 +117,8 @@ def get_xml(code):
             part(
                 *{
                     "KLAX": (-118.4402, 33.928, -118.377, 33.9565),
+                    "KSNA": (-117.883, 33.661, -117.857, 33.686),
+                    "KSAN": (-117.211, 32.721, -117.17, 32.743),
                     "KLGB": (-118.167, 33.803, -118.134, 33.831),
                     "KSBA": (-119.859, 34.416, -119.83, 34.435),
                 }[code]

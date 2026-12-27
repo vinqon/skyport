@@ -78,3 +78,10 @@
 - [南加州与洛杉矶](ANGELES.md)和[洛杉矶国际机场](LAX.md)列出地理数据、航站区和实际照片来源。三座新增机场沿用 OurAirports 跑道数据、开放街图和美国国家地图的实拍影像。海岸水陆边界来自同一版美国人口普查局县界与水域数据。圣巴巴拉等机场的跑道范围按铺装面处理，避免县级水域多边形覆盖近岸跑道。
 - 湿跑道模型参照美国联邦航空管理局的[起飞安全资料](https://www.faa.gov/sites/faa.gov/files/takeoff_safety.pdf#page=24)和[着陆性能通告](https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_91-79B_FAA.pdf#page=26)，区分气动阻力、轮刹和反推。程序根据机轮正压力、地速、转向与制动需求限制轮胎合力。干湿两组摩擦系数为游戏调校值。切换天气时路面立刻随预设改变，不模拟积水深度、水漂临界速度或自然干燥。
 - 录像来自本地引擎。自动化测试通过正常游戏控制制造进近俯冲，逐帧录制撞水回放和倒回重飞的画面。视频为无声演示，不是现场影像。简单刚体姿态和水花、尘雾、火星仅用于说明碰撞位置和方向，不能判断真实事故后果。
+
+
+## 圣迭戈、夜景和机坪
+
+- 橙县和圣迭戈机场使用 OurAirports 端点、开放街图与美国国家地图影像。圣迭戈机场的跑道与周围布局另对照[机场公布的场区资料](https://www.san.org/wp-content/uploads/2025/10/FINAL-SDIA-Part-150-Chapter-1-Inventory-May-2022.pdf#page=8)。采用简化投影和统一场区高度，游戏没有完整还原入口内移及进场限制。水陆和海岸使用美国人口普查局县界与水域数据，来源和派生数据许可见[圣迭戈说明](DIEGO.md)。
+- 夜间强度取自 NASA Earth Observatory 的 [Earth at Night / Black Marble 2016 地图](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/)，由 [2016 年灰度 A1 地理栅格](https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/144000/144897/BlackMarble_2016_A1_geo_gray.tif)提取。数据署名为 NASA Earth Observatory，Black Marble 2016。 `scripts/nightlight.py` 读取其中西经 125 至 116 度、北纬 41 至 32 度的 2160 × 2160 个灯光强度值，生成 `data/night-intensity.bin`。数据用于控制区域灯光疏密，属于历史合成图的明暗值，不能当作现场照度。窗户、路灯、机坪照明及航站楼发光分布由程序估计。
+- 日落和夜间是预设的光照场景，不随真实日期或者当地时间变化。驾驶舱照明、云层颜色、星点和水面反射均有简化，部分远景仍使用白天影像。车辆、装卸设施和人物制作说明见[地勤建模](RAMP.md)。

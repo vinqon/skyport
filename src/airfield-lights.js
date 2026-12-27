@@ -1,6 +1,7 @@
 import * as T from "three";
 import { bake, box, group, sign, texture } from "./mesh.js";
 import { env } from "./world.js";
+import { darkness, evening } from "./time-of-day.js";
 import { wetness } from "./rain.js";
 
 // Local point sprites are aimed down the runway. Their colours swap at
@@ -63,12 +64,12 @@ export function airfieldLights(base, r, primary) {
   const mat = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { lengthM: { value: r.len }, wetness },
+    uniforms: { evening, darkness, lengthM: { value: r.len }, wetness },
     vertexShader: `
     #include <common>
     #include <logdepthbuf_pars_vertex>
     attribute vec3 mark;
-    uniform float wetness,lengthM;
+    uniform float wetness,lengthM,evening,darkness;
     varying vec3 tint;
     varying float glare;
     void main(){
@@ -82,9 +83,9 @@ export function airfieldLights(base, r, primary) {
       else if(mark.x<1.5)tint=remaining>1.?vec3(.036,1.,.285):red;
       else tint=remaining<304.8||(remaining<914.4&&mark.z>.5)?red:warm;
       float aim=abs(axial)/max(1.,d);
-      glare=(.56+wetness*.4)*smoothstep(.48,.92,aim)*(1.-smoothstep(2100.,5900.-1750.*wetness,d));
+      glare=(.56+wetness*.4+evening*.35+darkness*.64)*smoothstep(.48,.92,aim)*(1.-smoothstep(2100.,5900.-1750.*wetness,d));
       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
-      gl_PointSize=clamp(2.6+wetness*2.+426./max(d,1.),2.,18.);
+      gl_PointSize=clamp(2.6+darkness*3.+evening*1.25+wetness*2.+426./max(d,1.),2.,18.);
       #include <logdepthbuf_vertex>
     }`,
     fragmentShader: `

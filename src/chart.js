@@ -6,6 +6,9 @@ import bay from "../data/city-aerial-bay.jpg";
 
 const u = (x, z, y, h, label) => ({ x, z, y, h, label });
 export const points = {
+  sanDiego: u(458700, 546230, 448, 0.528, "圣迭戈湾"),
+  coronado: u(461180, 548260, 316, -0.626, "科罗纳多"),
+  laguna: u(441300, 529720, 812, 1.54, "拉霍亚"),
   dtla: u(362120, 397655, 617, 0.76, "洛杉矶市中心"),
   hollywood: u(357900, 387952, 694, -0.116, "好莱坞山"),
   longbeach: u(369600, 431180, 618, 1.27, "长滩港"),
@@ -40,7 +43,7 @@ export const points = {
 let background = null;
 const layers = [];
 for (const [url, x, z, l, depth = l] of [
-  [reliefImg, -575000, -340000, 1500000, 900000],
+  [reliefImg, -661000, -327600, 1672000, 1003200],
   [bay, -28000, -42000, 88000],
 ]) {
   const img = new Image();

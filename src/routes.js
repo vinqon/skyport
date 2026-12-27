@@ -2,6 +2,43 @@
 // Route points are in km relative to the SFO origin. Terminal segments are
 // generated in runway axes to keep each simulated glide path lined up.
 const paths = {
+  KSNA: {
+    via: [
+      [-10, -7],
+      [-16, -6],
+      [-18, 27],
+      [12, 82],
+      [39, 138],
+      [128, 248],
+      [154, 320],
+      [190, 356],
+      [275, 380],
+      [343, 395],
+      [382, 402],
+    ],
+    side: 0,
+    h: 7100,
+  },
+  KSAN: {
+    via: [
+      [-10, -7],
+      [-16, -6],
+      [-18, 27],
+      [15, 87],
+      [47, 145],
+      [128, 248],
+      [151, 322],
+      [189, 358],
+      [255, 372],
+      [315, 400],
+      [380, 446],
+      [433, 481],
+      [462, 502],
+      [486, 524],
+    ],
+    side: 0,
+    h: 7900,
+  },
   KSBA: {
     via: [
       [-10, -7],
@@ -266,6 +303,8 @@ const paths = {
   },
 };
 export const fieldNames = {
+  KSNA: "橙县",
+  KSAN: "圣迭戈",
   KSBA: "圣巴巴拉",
   KLAX: "洛杉矶",
   KLGB: "长滩",

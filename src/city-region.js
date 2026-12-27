@@ -1,3 +1,6 @@
+import { diegoPhotos, diegoCities } from "./diego-imagery.js";
+import diegoGrids from "../data/diego-grids.json";
+import diegoRelief from "../data/diego-relief.bin";
 import { angelesPhotos, southernCities } from "./angeles-imagery.js";
 import southGrids from "../data/angeles-grids.json";
 import southRelief from "../data/angeles-relief.bin";
@@ -71,6 +74,14 @@ function unpackCoast() {
     for (let j = 0; j < 2052; j++) {
       h += south[i + j];
       out[(i / 2052) * side + 1538 + j] = Math.max(-30, h * 2);
+    }
+  }
+  const diego = parseElevations(diegoRelief);
+  for (let row = 0; row < diego.length; row += 2052) {
+    let h = 0;
+    for (let col = 0; col < 2052; col++) {
+      h += diego[row + col];
+      out[(2916 + row / 2052) * side + 1538 + col] = Math.max(-30, h * 2);
     }
   }
   return out;
@@ -148,6 +159,24 @@ const southern = [...southGrids]
       centralCoast: true,
     };
   });
+const border = [...diegoGrids]
+  .sort((a, b) => b[3] - a[3])
+  .map(([name, x, z, step, n, m, i, j]) => {
+    const rx = step * (n - 1) * 0.5,
+      rz = step * (m - 1) * 0.5;
+    return {
+      name,
+      x: x + rx,
+      z: z + rz,
+      step,
+      rx,
+      rz,
+      a: 1538 + i + (n - 1) * 0.5,
+      b: 2916 + j + (m - 1) * 0.5,
+      blend: step > 100 ? 9000 : step > 40 ? 1600 : 750,
+      centralCoast: true,
+    };
+  });
 const coastal = [...coastGrids]
   .sort((a, b) => b[3] - a[3])
   .map(([name, x, z, d, n, m, i, j]) => {
@@ -172,6 +201,7 @@ regions.splice(
   0,
   ...southern,
   ...coastal,
+  ...border,
 );
 function at(x, z, samples) {
   const i = Math.floor(x),
@@ -230,6 +260,7 @@ const photos = [
   [sts, -50000, -109000, 26000],
 ];
 export function regionImages(uniforms) {
+  const sanDiego = diegoPhotos(uniforms);
   const coastMap = coastalPhotos(uniforms);
   const centralMap = southernRange(uniforms);
   const mountainMap = sierraBackground(uniforms);
@@ -243,6 +274,7 @@ export function regionImages(uniforms) {
       tex: loader.load(src),
     })),
     ...tiled.map((item) => ({ ...item })),
+    ...diegoCities.map((item) => ({ ...item })),
     ...southernCities.map((m) => ({ ...m })),
     ...coastalCities.map((item) => ({ ...item })),
     ...centralLocations.map((item) => ({ ...item })),
@@ -260,6 +292,7 @@ export function regionImages(uniforms) {
     mountainMap(camera);
     centralMap(camera);
     coastMap(camera);
+    sanDiego(camera);
     losAngeles(camera);
     const { x, z } = camera.position;
     let best = 24000,

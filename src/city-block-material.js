@@ -1,3 +1,4 @@
+import { evening, darkness } from "./time-of-day.js";
 import * as T from "three";
 import { cityShadow, shadowSheet } from "./city-light.js";
 
@@ -5,7 +6,7 @@ import { cityShadow, shadowSheet } from "./city-light.js";
 // aircraft climbs; large running bonds and roof seams use the same world scale.
 export function blockMaterial() {
   return new T.ShaderMaterial({
-    uniforms: { shadeAtlas: { value: shadowSheet() } },
+    uniforms: { evening, darkness, shadeAtlas: { value: shadowSheet() } },
     side: T.DoubleSide,
     vertexShader: `
  #include <common>
@@ -24,6 +25,7 @@ export function blockMaterial() {
    #include <logdepthbuf_vertex>
  }`,
     fragmentShader: `
+ uniform float evening,darkness;
  #include <logdepthbuf_pars_fragment>
  varying vec3 P;
  varying vec4 surface,properties;
@@ -181,7 +183,21 @@ export function blockMaterial() {
   col*=sky+direct*(.126+.874*vis);
   float d=length(P-cameraPosition);
   float fog=1.-exp(-d/15800.);
-  gl_FragColor=vec4(mix(clamp(col,vec3(.054),vec3(.977)),vec3(.781,.858,.894),fog),1.);
+  vec3 c=mix(clamp(col,vec3(.054),vec3(.977)),vec3(.781,.858,.894),fog);
+  if(evening+darkness>.01){
+   c=mix(c,c*vec3(.915,.582,.452)+vec3(.084,.053,.085),evening);
+   c=mix(c,c*vec3(.115,.173,.267),darkness);
+   if(type<.5){
+    vec2 pane=surface.xy/vec2(3.04,3.39);
+    vec2 cell=abs(fract(pane)-.5);
+    float variation=hash(floor(pane)+id*61.);
+    float detail=1.-smoothstep(.19,.93,max(fwidth(pane.x),fwidth(pane.y)));
+    float lit=step(.64,variation)*(1.-smoothstep(.235,.36,cell.y))*(1.-smoothstep(.24,.34,cell.x));
+    vec3 warm=mix(vec3(1.,.693,.32),vec3(.67,.824,1.),step(.893,variation));
+    c+=warm*mix(.049,lit,detail)*(.79*darkness+.38*evening)*(1.-fog)*(.42+.54*fract(id*61.));
+   }
+  }
+  gl_FragColor=vec4(c,1.);
  }`,
   });
 }

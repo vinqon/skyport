@@ -1,3 +1,4 @@
+import {diegoShader} from "./diego-imagery.js";
 import {angelesShader} from "./angeles-imagery.js";
 import { coastShader } from "./coast.js";
 import { valleyShader } from "./yosemite.js";
@@ -101,6 +102,7 @@ ${mountainMapShader}
 ${valleyShader}
 ${coastShader}
 ${angelesShader}
+${diegoShader}
 vec3 terrain(vec2 p, vec3 normal){
  float n=cloud(p*.0025);
  vec3 c=mix(vec3(.17,.28,.16),vec3(.67,.58,.33),smoothstep(.21,.84,n));
@@ -111,7 +113,8 @@ vec3 terrain(vec2 p, vec3 normal){
  c=inlandPhoto(c,p);
  c=shoreImage(c,p);
  c=southlandPhoto(c,p);
- if(coastMode<1.5)c=photo(c,valley,(p-vec2(22000.,16000.))/35500.);
+ c=diegoPhoto(c,p);
+ if(sdMode<1.5&&coastMode<1.5)c=photo(c,valley,(p-vec2(22000.,16000.))/35500.);
  vec2 mapPos=p;
  if(detailZoom>0.){
    float phi=radians(37.62-p.y/111000.);
@@ -121,7 +124,7 @@ vec3 terrain(vec2 p, vec3 normal){
  if(southMode>2.5)c=photo(c,financial,(mercator(p)*65536.-stadiumFrame.xy)/stadiumFrame.zw);
  if(coastMode>1.5)c=photo(c,valley,(mercator(p)*coastMode-coastInset.xy)/coastInset.zw);
  if(coastMode>.5)c=coastalLand(c,p,el,normal);
- if(coastMode<.5)c=photo(c,airport,(p+vec2(9000.,6500.))/14500.);
+ if(sdMode<.5&&coastMode<.5)c=photo(c,airport,(p+vec2(9000.,6500.))/14500.);
  if(southMode<1.5)c=photo(c,financial,(p+vec2(6200.,22300.))/6500.);
  if(southMode<.5)c=photo(c,gate,(p+vec2(11800.,25300.))/7200.);
  vec2 insetPos=p;
@@ -326,6 +329,7 @@ void main(){
     c=mix(c,vec3(.72,.647,.543)*(.84+.28*sand),beach*.68);
    }
  }
- c*=flyingShadow(v)*sunTransmission(v);
+ c=groundTone(c,p,d,land,dist);
+ c*=mix(flyingShadow(v)*sunTransmission(v),1.,darkness);
  gl_FragColor=vec4(cloudsOver(distanceLight(c,d,dist,v.y),d,dist),1.);
 }`;

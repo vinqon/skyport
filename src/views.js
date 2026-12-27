@@ -32,6 +32,7 @@ import {
   texture,
 } from "./mesh.js";
 import { cockpit } from "./instruments.js";
+import { darkness, evening } from "./time-of-day.js";
 import { clamp } from "./flight.js";
 
 export const views = [
@@ -102,7 +103,8 @@ export function makeDeck() {
     edge = 0x687886,
     seal = 0x080e14;
   const light = new T.DirectionalLight(0xfff1de, 2.25);
-  world.add(light, new T.HemisphereLight(0xe2f0ff, 0x768697, 1.98));
+  const cabinFill = new T.HemisphereLight(0xe2f0ff, 0x768697, 1.98);
+  world.add(light, cabinFill);
   cabin(body);
   const screen = texture(2400, 615);
   screen.generateMipmaps = false;
@@ -707,7 +709,13 @@ export function makeDeck() {
         knob.rotation.z =
           -Number(val) * (id === "altitude" || id === "vs" ? 0.002 : 0.22);
       }
-      light.intensity = sys.bus && sys.flood ? 4.4 : 2.25;
+      light.intensity =
+        sys.bus && sys.flood
+          ? 4.4
+          : 2.25 * (1 - 0.83 * darkness.value - 0.38 * evening.value);
+      cabinFill.intensity =
+        1.98 * (1 - 0.8 * darkness.value - 0.26 * evening.value);
+      light.color.set(evening.value ? 0xffc38c : 0xfff1de);
       front.color.setScalar(sys.bus ? 0.38 + sys.dim * 0.62 : 1);
       if (time - prev > 0.049 || f !== previousFlight) {
         for (const { top, t, m } of aux) {

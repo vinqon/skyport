@@ -29,10 +29,10 @@ def blend(A, B, dist, begin, end):
 
 
 nx_chart, nz_chart = 4000, 2400
-step = 375
+step = 418
 j, i = np.mgrid[:nz_chart, :nx_chart]
 x = (i - nx_chart / 2).astype("float32") * step + 175000
-z = (j - nz_chart / 2).astype("float32") * step + 110000
+z = (j - nz_chart / 2).astype("float32") * step + 174000
 h = sample(load("terrain7", 1601), x, z, 1000)
 atlas = load("city-west-heights", 2052)
 regions = json.loads(Path("data/city-west-heights.json").read_text())
@@ -65,6 +65,7 @@ for source, width in [
     ("yosemite", 1538),
     ("coast", 1538),
     ("angeles", 2052),
+    ("diego", 2052),
 ]:
     dem = (
         np.fromfile(f"data/{source}-relief.bin", dtype="<i2")
@@ -89,12 +90,12 @@ for source, width in [
         )
         weight = np.clip(delta / 22, 0, 1)
         h[region] += (ph - h[region]) * weight
-for stem in ("mountain", "water", "southern", "pacific", "socal"):
-    if stem not in ("pacific", "socal"):
+for stem in ("mountain", "water", "southern", "pacific", "socal", "southcoast"):
+    if stem not in ("pacific", "socal", "southcoast"):
         mask = np.unpackbits(
             np.fromfile(f"data/{stem}-mask.bin", dtype=np.uint8)
         ).reshape((4096, 4096))
-    if stem in ("pacific", "socal"):
+    if stem in ("pacific", "socal", "southcoast"):
         mask = (
             np.fromfile(f"data/{stem}-distance.bin", dtype=np.uint8).reshape(4096, 4096)
             >= 128

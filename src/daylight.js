@@ -56,7 +56,7 @@ vec3 horizon(vec3 dir){
  float alt=max(cameraPosition.y,0.);
  vec3 low=mix(vec3(.731,.802,.863),vec3(.97,.899,.778),pow(mu,5.));
  vec3 high=mix(vec3(.636,.763,.876),vec3(.96,.857,.714),pow(mu,6.));
- return mix(low,high,smoothstep(900.,9600.,alt));
+ return skyRim(mix(low,high,smoothstep(900.,9600.,alt)),dir);
 }
 vec3 distanceLight(vec3 c,vec3 d,float r,float ground){
  float mid=max(0.,(cameraPosition.y+max(0.,ground))*.5);
@@ -65,6 +65,7 @@ vec3 distanceLight(vec3 c,vec3 d,float r,float ground){
  vec3 T=exp(-r*(vec3(haze)+vec3(.65,1.,1.64)*air));
  vec3 sky=horizon(d);
  vec3 tint=mix(vec3(.482,.641,.812),sky,smoothstep(14000.,70500.,r));
+ tint=mix(tint,sky,max(evening*.79,darkness));
  return mix(tint,c,T);
 }
 `;
@@ -86,10 +87,11 @@ export const atmosphere = `
  c=mix(c,horizon(d),optical);
  c+=vec3(.93,.91,.836)*(.337*pow(mu,8.)+.088*mu*mu)*sqrt(density)*angle;
  c+=vec3(1.,.91,.696)*(.225*pow(mu,78.)+.43*pow(mu,1495.)+smoothstep(.999977,.999992,mu));
+ c=skyTone(c,d,h,mu);
  if(d.y>.01&&altitude<10900.){
     vec2 p=(cameraPosition.xz+d.xz*(11100.-altitude)/(d.y+.009))*vec2(.00029,.000081)+time*.002;
     float f=cloud(p+vec2(.6,.24)*cloud(p*1.3));
-    c=mix(c,vec3(.995,.976,.954),smoothstep(.508,.794,f)*.37*smoothstep(.025,.17,d.y)*smoothstep(0.,1750.,11100.-altitude));
+    c=mix(c,mix(vec3(.995,.976,.954),vec3(.98,.53,.28),evening)*(1.-darkness*.88),smoothstep(.508,.794,f)*.37*smoothstep(.025,.17,d.y)*smoothstep(0.,1750.,11100.-altitude));
  }
  gl_FragColor=vec4(cloudsOver(c,d,500000.),1.);
  }`;

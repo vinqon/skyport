@@ -112,6 +112,8 @@ try {
     "KSBA",
     "KLAX",
     "KLGB",
+    "KSNA",
+    "KSAN",
   ]) {
     await p.evaluate(() => window.stages());
     await p.locator("button.field").filter({ hasText: code }).click();
